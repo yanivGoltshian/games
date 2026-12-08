@@ -71,6 +71,8 @@ export interface AppProgress {
   version: number;
   updatedAt: number;
   totalStars: number;
+  /** One stable drawing ID per completed stage, in order. */
+  dotStickers: readonly string[];
   settings: ToddlerSettings;
   domains: DomainProgressMap;
 }

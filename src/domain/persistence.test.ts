@@ -3,6 +3,15 @@ import { applyRoundResult, createInitialProgress, RECENT_RESULT_LIMIT } from './
 import { migrateStoredProgress, serializeProgress } from './persistence';
 
 describe('persistence migration', () => {
+  it('keeps the contiguous earned drawing sequence without granting a second star for a corrupt duplicate', () => {
+    const migrated = migrateStoredProgress({
+      version: 6, domains: { sorting: { stars: 4 } }, totalStars: 1,
+      dotStickers: ['fish', 'sailboat', 'fish', 'train'],
+    });
+    expect(migrated.dotStickers).toEqual(['fish', 'sailboat']);
+    expect(migrated.totalStars).toBe(6);
+  });
+
   it('returns defaults for invalid data', () => {
     const progress = migrateStoredProgress('nope', { prefersReducedMotion: true, now: 55 });
 

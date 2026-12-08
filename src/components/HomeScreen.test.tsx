@@ -2,9 +2,8 @@
 
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { gameMeta } from '../content/games';
+import { GAME_KEYS, gameMeta } from '../content/games';
 import { createInitialSettings } from '../domain/progression';
-import { DOMAIN_KEYS } from '../domain/types';
 import { HomeScreen } from './HomeScreen';
 
 describe('HomeScreen', () => {
@@ -19,7 +18,7 @@ describe('HomeScreen', () => {
   it('greets Sean and shows every activity portal', () => {
     const html = renderHome();
     expect(html).toContain('שלום שון');
-    for (const domain of DOMAIN_KEYS) {
+    for (const domain of GAME_KEYS) {
       expect(html).toContain(gameMeta[domain].title);
     }
   });
@@ -27,7 +26,7 @@ describe('HomeScreen', () => {
   it('staggers portal entrance via a per-card --enter-index custom property', () => {
     const html = renderHome();
     expect(html).toContain('--enter-index:0');
-    expect(html).toContain(`--enter-index:${DOMAIN_KEYS.length - 1}`);
+    expect(html).toContain(`--enter-index:${GAME_KEYS.length - 1}`);
   });
 
   it('renders a decorative sparkle layer that is hidden from assistive tech', () => {
@@ -36,7 +35,7 @@ describe('HomeScreen', () => {
     expect(html).toMatch(/portal-card__sparkles[^>]*aria-hidden="true"/);
   });
 
-  it('renders all eight current game tiles without a shelf', () => {
+  it('renders all nine current game tiles without a shelf', () => {
     const document = new DOMParser().parseFromString(renderHome(), 'text/html');
     const domains = [...document.querySelectorAll<HTMLElement>('.portal-grid__item')]
       .map((item) => item.dataset.domain);
@@ -50,6 +49,7 @@ describe('HomeScreen', () => {
       'numberPairs',
       'sillyAlien',
       'wordGarden',
+      'connectDots',
     ]);
     expect(document.body.textContent).not.toContain('מדף התקשורת');
     expect(document.body.textContent).not.toContain('רכבת המילים');

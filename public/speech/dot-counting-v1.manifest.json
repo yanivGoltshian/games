@@ -1,0 +1,315 @@
+{
+  "version": 2,
+  "entries": {
+    "he-IL\u0000אחת": {
+      "src": "/speech/dot-counting-he-IL-v1.wav",
+      "offset": 0,
+      "duration": 1.1282916666666667
+    },
+    "he-IL\u0000שתיים": {
+      "src": "/speech/dot-counting-he-IL-v1.wav",
+      "offset": 1.1282916666666667,
+      "duration": 1.267375
+    },
+    "he-IL\u0000שלוש": {
+      "src": "/speech/dot-counting-he-IL-v1.wav",
+      "offset": 2.3956666666666666,
+      "duration": 1.2895833333333333
+    },
+    "he-IL\u0000ארבע": {
+      "src": "/speech/dot-counting-he-IL-v1.wav",
+      "offset": 3.68525,
+      "duration": 1.0456666666666667
+    },
+    "he-IL\u0000חמש": {
+      "src": "/speech/dot-counting-he-IL-v1.wav",
+      "offset": 4.730916666666666,
+      "duration": 1.2741666666666667
+    },
+    "he-IL\u0000שש": {
+      "src": "/speech/dot-counting-he-IL-v1.wav",
+      "offset": 6.005083333333333,
+      "duration": 1.1790416666666668
+    },
+    "he-IL\u0000שבע": {
+      "src": "/speech/dot-counting-he-IL-v1.wav",
+      "offset": 7.184125,
+      "duration": 1.0027916666666667
+    },
+    "he-IL\u0000שמונה": {
+      "src": "/speech/dot-counting-he-IL-v1.wav",
+      "offset": 8.186916666666667,
+      "duration": 1.1519166666666667
+    },
+    "he-IL\u0000תשע": {
+      "src": "/speech/dot-counting-he-IL-v1.wav",
+      "offset": 9.338833333333334,
+      "duration": 1.0269166666666667
+    },
+    "he-IL\u0000עשר": {
+      "src": "/speech/dot-counting-he-IL-v1.wav",
+      "offset": 10.36575,
+      "duration": 1.1013333333333333
+    },
+    "he-IL\u0000אחת עשרה": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 0,
+      "duration": 1.879958
+    },
+    "he-IL\u0000שתים עשרה": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 37.891707,
+      "duration": 1.88
+    },
+    "he-IL\u0000שלוש עשרה": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 31.891749,
+      "duration": 1.88
+    },
+    "he-IL\u0000ארבע עשרה": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 1.999958,
+      "duration": 1.88
+    },
+    "he-IL\u0000חמש עשרה": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 3.999958,
+      "duration": 1.88
+    },
+    "he-IL\u0000שש עשרה": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 35.891749,
+      "duration": 1.879958
+    },
+    "he-IL\u0000שבע עשרה": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 29.891749,
+      "duration": 1.88
+    },
+    "he-IL\u0000שמונה עשרה": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 33.891749,
+      "duration": 1.88
+    },
+    "he-IL\u0000תשע עשרה": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 39.891707,
+      "duration": 1.88
+    },
+    "he-IL\u0000עשרים": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 13.891875,
+      "duration": 1.879958
+    },
+    "he-IL\u0000עשרים ואחת": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 15.891833,
+      "duration": 1.879958
+    },
+    "he-IL\u0000עשרים ושתיים": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 27.891749,
+      "duration": 1.88
+    },
+    "he-IL\u0000עשרים ושלוש": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 23.891749,
+      "duration": 1.88
+    },
+    "he-IL\u0000עשרים וארבע": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 17.891791,
+      "duration": 1.879958
+    },
+    "he-IL\u0000עשרים וחמש": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 19.891749,
+      "duration": 1.88
+    },
+    "he-IL\u0000עשרים ושש": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 25.891749,
+      "duration": 1.88
+    },
+    "he-IL\u0000עשרים ושבע": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 21.891749,
+      "duration": 1.88
+    },
+    "he-IL\u0000עשרים ושמונה": {
+      "src": "/speech/dot-numbers-he-IL-v2.mp3",
+      "offset": 0,
+      "duration": 1.879958
+    },
+    "he-IL\u0000עשרים ותשע": {
+      "src": "/speech/dot-numbers-he-IL-v2.mp3",
+      "offset": 1.999958,
+      "duration": 1.88
+    },
+    "he-IL\u0000שלושים": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 39.999748,
+      "duration": 1.88
+    },
+    "he-IL\u0000שלושים ואחת": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 41.999748,
+      "duration": 1.88
+    },
+    "he-IL\u0000שלושים ושתיים": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 55.999664,
+      "duration": 1.88
+    },
+    "he-IL\u0000שלושים ושלוש": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 49.999706,
+      "duration": 1.88
+    },
+    "he-IL\u0000שלושים וארבע": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 43.999748,
+      "duration": 1.879958
+    },
+    "he-IL\u0000שלושים וחמש": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 45.999706,
+      "duration": 1.88
+    },
+    "he-IL\u0000שלושים ושש": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 53.999664,
+      "duration": 1.88
+    },
+    "he-IL\u0000שלושים ושבע": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 47.999706,
+      "duration": 1.88
+    },
+    "he-IL\u0000שלושים ושמונה": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 51.999706,
+      "duration": 1.879958
+    },
+    "he-IL\u0000שלושים ותשע": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 57.999664,
+      "duration": 1.88
+    },
+    "he-IL\u0000ארבעים": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 0,
+      "duration": 1.879958
+    },
+    "he-IL\u0000ארבעים ואחת": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 1.999958,
+      "duration": 1.879958
+    },
+    "he-IL\u0000ארבעים ושתיים": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 15.99979,
+      "duration": 1.88
+    },
+    "he-IL\u0000ארבעים ושלוש": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 9.999832,
+      "duration": 1.88
+    },
+    "he-IL\u0000ארבעים וארבע": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 3.999916,
+      "duration": 1.879958
+    },
+    "he-IL\u0000ארבעים וחמש": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 5.999874,
+      "duration": 1.879958
+    },
+    "he-IL\u0000ארבעים ושש": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 13.99979,
+      "duration": 1.88
+    },
+    "he-IL\u0000ארבעים ושבע": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 7.999832,
+      "duration": 1.88
+    },
+    "he-IL\u0000ארבעים ושמונה": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 11.999832,
+      "duration": 1.879958
+    },
+    "he-IL\u0000ארבעים ותשע": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 17.99979,
+      "duration": 1.88
+    },
+    "he-IL\u0000חמישים": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 19.99979,
+      "duration": 1.88
+    },
+    "he-IL\u0000חמישים ואחת": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 21.99979,
+      "duration": 1.88
+    },
+    "he-IL\u0000חמישים ושתיים": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 35.999748,
+      "duration": 1.88
+    },
+    "he-IL\u0000חמישים ושלוש": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 29.999748,
+      "duration": 1.88
+    },
+    "he-IL\u0000חמישים וארבע": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 23.99979,
+      "duration": 1.88
+    },
+    "he-IL\u0000חמישים וחמש": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 25.99979,
+      "duration": 1.879958
+    },
+    "he-IL\u0000חמישים ושש": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 33.999748,
+      "duration": 1.88
+    },
+    "he-IL\u0000חמישים ושבע": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 27.999748,
+      "duration": 1.88
+    },
+    "he-IL\u0000חמישים ושמונה": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 31.999748,
+      "duration": 1.88
+    },
+    "he-IL\u0000חמישים ותשע": {
+      "src": "/speech/dot-numbers-he-IL-v3.mp3",
+      "offset": 37.999748,
+      "duration": 1.88
+    },
+    "he-IL\u0000כל הכבוד!": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 5.999958,
+      "duration": 2.438167
+    },
+    "he-IL\u0000מצוין!": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 8.558125,
+      "duration": 2.315917
+    },
+    "he-IL\u0000עוד נקודה אחת!": {
+      "src": "/speech/dot-numbers-he-IL-v1.mp3",
+      "offset": 10.994042,
+      "duration": 2.777833
+    }
+  }
+}

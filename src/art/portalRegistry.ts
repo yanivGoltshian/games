@@ -1,7 +1,8 @@
-import type { DomainKey } from '../domain/types';
+import type { GameKey } from '../content/games';
 import type { ArtProps } from './a11y';
 import {
   CountingPortalArt,
+  ConnectDotsPortalArt,
   ListeningPortalArt,
   MemoryPortalArt,
   NumberPairsPortalArt,
@@ -11,7 +12,7 @@ import {
   WordGardenPortalArt,
 } from './portals';
 
-export const PORTAL_ART: Record<DomainKey, (props: ArtProps) => React.JSX.Element> = {
+export const PORTAL_ART: Record<GameKey, (props: ArtProps) => React.JSX.Element> = {
   listening: ListeningPortalArt,
   counting: CountingPortalArt,
   sorting: SortingPortalArt,
@@ -20,4 +21,5 @@ export const PORTAL_ART: Record<DomainKey, (props: ArtProps) => React.JSX.Elemen
   numberPairs: NumberPairsPortalArt,
   sillyAlien: SillyAlienPortalArt,
   wordGarden: WordGardenPortalArt,
+  connectDots: ConnectDotsPortalArt,
 };

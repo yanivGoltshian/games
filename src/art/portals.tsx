@@ -59,6 +59,19 @@ export function ListeningPortalArt({ label, className }: ArtProps) {
   );
 }
 
+export function ConnectDotsPortalArt({ label, className }: ArtProps) {
+  const ids = useArtIds('bg');
+  return <svg viewBox="0 0 320 320" className={className} {...artA11yProps('portal-connect-dots', label)}>
+    <BackgroundBlob id={ids.bg} from="#d6f5e8" to="#65bcb7" />
+    <path d="M56 113 172 217 261 153 167 92 56 207Z" fill="#fff3cd" stroke="#146b70" strokeWidth="8" strokeLinejoin="round" />
+    <path d="m56 113 75 58-75 36Z" fill="#ffb745" />
+    <path d="M148 140q29 1 36 32-27-5-36-32Z" fill="#ef9848" />
+    <circle cx="221" cy="142" r="7" fill="#173c51" />
+    {[[56,113],[172,217],[261,153],[167,92],[56,207]].map(([x,y],i) =>
+      <circle key={i} cx={x} cy={y} r={i === 2 ? 14 : 11} fill={i === 2 ? '#ffae46' : '#fffdf2'} stroke="#166d73" strokeWidth="4" />)}
+  </svg>;
+}
+
 export function CountingPortalArt({ label, className }: ArtProps) {
   const ids = useArtIds('bg', 'apple');
   const clusters = [1, 2, 3];

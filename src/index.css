@@ -175,11 +175,15 @@ option {
   justify-content: center;
   gap: var(--space-2);
   height: clamp(64px, 10dvh, 96px);
-  padding-inline: var(--space-5);
+  padding-inline: var(--space-3) 56px;
 }
 
 .home-welcome h1 {
   margin: 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--font-size-display);
   line-height: 1;
   letter-spacing: -0.025em;
@@ -197,7 +201,7 @@ option {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
   flex: 1;
   min-height: 0;
   gap: clamp(var(--space-2), 1.8vw, var(--space-4));
@@ -216,7 +220,7 @@ option {
   }
 
   .portal-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: repeat(3, minmax(0, 1fr));
     gap: var(--space-2);
   }
@@ -306,6 +310,14 @@ option {
 .accent-number-pairs { --card-accent: oklch(93% 0.055 183); }
 .accent-silly-alien { --card-accent: oklch(93% 0.06 300); }
 .accent-word-garden { --card-accent: oklch(92% 0.065 148); }
+.accent-connect-dots { --card-accent: #d7eee5; }
+
+@media (max-height: 490px) {
+  .home-welcome { height: 48px; }
+  .home-welcome__mascot { width: 42px; }
+  .portal-card { flex-direction: row; padding: 3px 6px; gap: 5px; }
+  .portal-card__art { width: min(39%, 13dvh); height: 100%; }
+}
 
 .word-garden-scene {
   position: relative;
@@ -2479,18 +2491,18 @@ input[type='text'] {
 
 .caregiver-gate {
   position: fixed;
-  inset-inline-start: 18px;
-  bottom: calc(env(safe-area-inset-bottom) + 18px);
+  inset-inline-end: max(8px, env(safe-area-inset-left));
+  top: calc(env(safe-area-inset-top) + 12px);
   z-index: 3;
   display: grid;
   gap: var(--space-2);
-  justify-items: center;
+  justify-items: start;
 }
 
 .floating-gear {
   position: relative;
-  width: 60px;
-  height: 60px;
+  width: 48px;
+  height: 48px;
   border-radius: 999px;
   border: 0;
   background: var(--color-surface-soft);

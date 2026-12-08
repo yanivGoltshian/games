@@ -6,6 +6,7 @@ import {
   getCountingQuestion,
 } from './countingQuantity';
 import { learningConcepts, puzzleScenes, sortingItems } from './concepts';
+import { DOT_ENCOURAGEMENT, DOT_NUMBER_SPEECH } from './dotSpeech';
 import { buildPuzzleMissModelLine, buildSortingMissModelLine } from './feedbackSpeech';
 import {
   MILESTONE_PRAISE_EN,
@@ -98,6 +99,9 @@ export function collectRecordedSpeechCatalog(): RecordedSpeechCatalogEntry[] {
   });
   SUPPORTED_COUNTING_COUNTS.forEach((count) => {
     addPair(getCountAloudWord('he', count), getCountAloudWord('en', count));
+  });
+  [...DOT_NUMBER_SPEECH, ...Object.values(DOT_ENCOURAGEMENT)].forEach(({ he, spokenHe }) => {
+    add('he-IL', he, spokenHe);
   });
 
   addPair('בוא נמיין לפי צבע', 'Let’s sort by color');

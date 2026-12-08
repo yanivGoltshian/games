@@ -18,6 +18,9 @@ import { PuzzleGame } from './games/PuzzleGame';
 import { SillyAlienGame } from './games/SillyAlienGame';
 import { SortingGame } from './games/SortingGame';
 import { WordGardenGame } from './games/WordGardenGame';
+import { ConnectDotsGame } from './games/ConnectDotsGame';
+import { recordDotDrawing } from './games/connectDotsState';
+import { gameMeta } from './content/games';
 
 function navigate(path: string) {
   speechService.cancelAll('navigation');
@@ -66,22 +69,22 @@ export default function App() {
   useEffect(() => speechService.subscribe(setSpeechStatus), []);
 
   useEffect(() => {
-    const englishChildRoute = route.kind === 'game' && progress.settings.languageMode === 'en';
+    const englishChildRoute = route.kind === 'game' && route.domain !== 'connectDots' && progress.settings.languageMode === 'en';
     document.documentElement.lang = englishChildRoute ? 'en' : 'he';
     document.documentElement.dir = englishChildRoute ? 'ltr' : 'rtl';
     document.body.dataset.reducedMotion = progress.settings.reducedMotion ? 'true' : 'false';
-  }, [progress.settings.languageMode, progress.settings.reducedMotion, route.kind]);
+  }, [progress.settings.languageMode, progress.settings.reducedMotion, route]);
 
   useEffect(() => {
-    const title = childGreeting(progress.settings.childName, progress.settings.languageMode);
-    document.title = title;
-  }, [progress.settings.childName, progress.settings.languageMode]);
+    document.title = route.kind === 'game' && route.domain === 'connectDots'
+      ? gameMeta.connectDots.title : childGreeting(progress.settings.childName, progress.settings.languageMode);
+  }, [progress.settings.childName, progress.settings.languageMode, route]);
 
   const unlockMedia = useCallback(() => {
-    speechService.unlock(progress.settings);
+    if (route.kind !== 'game' || route.domain !== 'connectDots') speechService.unlock(progress.settings);
     soundService.unlock();
     setMediaReady(true);
-  }, [progress.settings]);
+  }, [progress.settings, route]);
 
   const updateSettings = (patch: Partial<ToddlerSettings>) => {
     const normalizedPatch = patch.childName === undefined
@@ -136,7 +139,11 @@ export default function App() {
         </section>
       </main>
     );
-  } else if (route.kind === 'game') {
+  } else if (route.kind === 'game' && route.domain === 'connectDots') {
+    content = <ConnectDotsGame settings={progress.settings} stickers={progress.dotStickers}
+      onBack={() => navigate('/')}
+      onComplete={(trace, drawingId) => setProgress(current => recordDotDrawing(current, trace, drawingId))} />;
+  } else if (route.kind === 'game' && route.domain !== 'connectDots') {
     const domainProgress = progress.domains[route.domain];
     const gameProps = {
       ...sharedProps,
