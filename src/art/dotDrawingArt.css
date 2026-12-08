@@ -1,0 +1,72 @@
+/* Plain markup is the resting frame. Only a mounted reveal can play; a
+   sticker, a clue, or a requested reduction never briefly starts a loop. */
+@media (prefers-reduced-motion: no-preference) {
+  .dot-art[data-motion='on'] .dot-paint-in {
+    animation: dot-color-bloom 460ms cubic-bezier(.16,.76,.34,1) backwards;
+  }
+  .dot-art[data-motion='on'] .dot-part {
+    animation-duration: var(--dot-tempo);
+    animation-iteration-count: var(--dot-times);
+    animation-delay: 180ms;
+    animation-timing-function: ease-in-out;
+  }
+  .dot-art[data-motion='on'] .dot-swing { animation-name: dot-hinge; }
+  .dot-art[data-motion='on'] .dot-spin { animation-name: dot-wheel-turn; animation-timing-function: linear; }
+  .dot-art[data-motion='on'] .dot-flap { animation-name: dot-fold; }
+  .dot-art[data-motion='on'] .dot-lift { animation-name: dot-lift; }
+  .dot-art[data-motion='on'] .dot-swell { animation-name: dot-swell; }
+  .dot-art[data-motion='on'] .dot-puff { animation-name: dot-steam; }
+  .dot-art[data-motion='on'] .dot-rain { animation-name: dot-rainfall; }
+  .dot-art[data-motion='on'] .dot-character {
+    transform-origin: 80px 55px;
+    animation-duration: 2150ms;
+    animation-delay: 220ms;
+    animation-timing-function: ease-in-out;
+  }
+  .dot-art[data-motion='on'] .dot-character--fish { animation-name: dot-swim; }
+  .dot-art[data-motion='on'] .dot-character--sailboat { animation-name: dot-sail; transform-origin: 76px 83px; }
+  .dot-art[data-motion='on'] .dot-character--duck { animation-name: dot-waddle; transform-origin: 74px 87px; }
+  .dot-art[data-motion='on'] .dot-character--airplane { animation-name: dot-bank; }
+  .dot-art[data-motion='on'] .dot-character--car,
+  .dot-art[data-motion='on'] .dot-character--tractor,
+  .dot-art[data-motion='on'] .dot-character--train { animation-name: dot-roll; }
+  .dot-art[data-motion='on'] .dot-character--dinosaur { animation-name: dot-stomp; transform-origin: 82px 91px; }
+  .dot-art[data-motion='on'] .dot-character--spaceship { animation-name: dot-liftoff; }
+}
+
+@keyframes dot-color-bloom {
+  from { clip-path: ellipse(4% 5% at 50% 53%) fill-box; }
+  to { clip-path: ellipse(82% 86% at 50% 53%) fill-box; }
+}
+@keyframes dot-hinge { 45% { transform: rotate(var(--dot-angle)); } }
+@keyframes dot-wheel-turn { to { transform: rotate(1turn); } }
+@keyframes dot-fold { 42% { transform: scaleX(.58) skewY(-2deg); } }
+@keyframes dot-lift { 45%, 60% { transform: translateY(var(--dot-distance)); } }
+@keyframes dot-swell { 55% { opacity: .48; transform: scale(1.09,.92); } }
+@keyframes dot-steam {
+  0%, 100% { opacity: .2; }
+  35% { opacity: .95; }
+  90% { opacity: 0; transform: translate(-4px,-5px) scale(1.17); }
+}
+@keyframes dot-rainfall {
+  0% { opacity: .15; transform: translate(1px,-1px) scaleY(.88); }
+  25% { opacity: .95; }
+  90%, 100% { opacity: .18; transform: translate(-2px,var(--dot-distance)); }
+}
+@keyframes dot-swim {
+  18% { transform: translate(-3px,1px) rotate(2deg); }
+  48% { transform: translate(4px,-3px) rotate(-3deg); }
+  78% { transform: translate(7px,0) rotate(1deg); }
+}
+@keyframes dot-sail { 24% { transform: rotate(-3deg); } 66% { transform: translate(4px,-2px) rotate(2deg); } }
+@keyframes dot-waddle {
+  18%,60% { transform: translate(-1px,-2px) rotate(-3deg); }
+  39%,80% { transform: translate(2px,-1px) rotate(3deg); }
+}
+@keyframes dot-bank { 25% { transform: translate(-3px,2px) rotate(2deg); } 63% { transform: translate(5px,-4px) rotate(-3deg); } }
+@keyframes dot-roll { 19% { transform: translate(-2px,1px); } 62% { transform: translate(5px,-.8px); } }
+@keyframes dot-stomp {
+  19%,66% { transform: translate(1px,-2px) rotate(1.8deg); }
+  37%,80% { transform: translate(-1px,.5px) rotate(-1.3deg); }
+}
+@keyframes dot-liftoff { 16% { transform: translateY(1.5px) scaleY(.98); } 55%,70% { transform: translateY(-5px) rotate(2deg); } }
