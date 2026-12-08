@@ -52,6 +52,33 @@ function Details({ p, place }: { p: Paint; place: DotOrnament['place'] }) {
     <path key={o.path} d={o.path} fill={o.fill} stroke={o.ink} strokeWidth={1.2} />);
 }
 
+function CompanionMarks({ id }: { id: DotDrawingId }) {
+  switch (id) {
+    case 'fish-shell': return <g>
+      <Line d="M27 91 Q23 82 18 78 M29 90 Q28 78 30 73 M31 90 Q34 82 40 77" ink="#ca7776" w={1.1} />
+      <path d="M24 91 q5 1 10 -3 l-1 4 -6 3Z" fill="#e69a88" />
+    </g>;
+    case 'duck-lilypad': return <><Line d="M16 87 q10 -2 17 1 M26 83 l5 4 M22 93 l8 -3" ink="#609d7c" w={.95} />
+      <path d="M26 82 Q19 79 21 75 Q25 75 28 79 Q28 72 32 72 Q35 76 31 80 Q36 77 39 80 Q35 85 28 84Z" fill="#f3acac" stroke="#ae7980" strokeWidth={.85} /><circle cx="29" cy="81" r="1.7" fill="#ffe397" /></>;
+    case 'airplane-cloud': return <Line d="M49 22 q2 -4 5 -4 M58 16 q3 -4 7 -2" ink="#f2faf1" w={1.4} />;
+    case 'tractor-furrows': return <g fill="#88ad74"><path d="M75 91 q-5 -7 -12 -6 q3 6 12 6 q2 -8 9 -9 q-1 7 -9 9Z" /><path d="M21 92 q-3 -5 -8 -4 q2 4 8 4 q1 -6 6 -7 q0 5 -6 7Z" /></g>;
+    case 'elephant-water': return <><Line d="M138 40 q4 -7 0 -12 M139 45 q1 -2 1 -3" ink="#e1f4ec" w={1.4} />
+      <path d="M129 11 q-6 7 -1 8 q5 -2 1 -8Z M121 18 q-4 5 -1 6 q4 0 1 -6Z" fill="#8fcbd5" /></>;
+    case 'dinosaur-egg': return <g>
+      <path d="M21 44 q9 0 9 2 q13 3 26 -6 l-4 6 q-17 8 -31 -2Z" fill="#87b69a" />
+      <g fill="#d2a27a"><ellipse cx="33" cy="28" rx="3.1" ry="3.5" /><ellipse cx="45" cy="37" rx="3.8" ry="2.7" /><circle cx="42" cy="24" r="1.7" /></g>
+      <Line d="M30 22 q2 -4 6 -5" ink="#fff1cd" />
+    </g>;
+    case 'train-hills': return <><path d="M16 16 l4 -6 5 5 -4 -1 -2 2 -1 -2Z M30 15 l6 -8 5 9 -5 -3 -2 3 -1 -2Z" fill="#eff4da" />
+      <Line d="M13 24 l8 -3 M32 22 l8 -2" ink="#79aa9c" w={1} /></>;
+    case 'spaceship-moon': return <g fill="#eab678"><circle cx="24" cy="21" r="2" /><circle cx="23" cy="31" r="1.3" /><circle cx="30" cy="37" r="2.4" /></g>;
+    case 'dinosaur-volcano': return <><path d="M33 15 l11 2 6 9 -7 -2 -4 4 -3 -7 -6 2Z" fill="#e8b28a" />
+      <Line d="M18 37 l11 -8 M47 31 l6 6" ink="#af817b" w={1.1} />
+      <g fill="#bd925e"><ellipse cx="28" cy="87" rx="2.1" ry="3" /><circle cx="23" cy="84" r="1.2" /><circle cx="25.5" cy="82" r="1.2" /></g></>;
+    default: return null;
+  }
+}
+
 function Wheel({ x, y, r, warm = false }: { x: number; y: number; r: number; warm?: boolean }) {
   return <g transform={`translate(${x} ${y})`}>
     <circle r={r} fill="#354d5b" stroke="#304451" />
@@ -134,7 +161,7 @@ function Sailboat({ p }: { p: Paint }) {
     <Part name="sails" pivot="76px 67px" amount={-4} duration={840} times={2}>
       <path d="M76 10 L126 62 Q104 66 79 65Z" fill={p.body} stroke={p.ink} strokeWidth={1.3} />
       <path d="M84 23 L101 41 Q91 43 83 42Z M86 49 Q99 50 108 48 L118 58 Q108 61 88 61Z" fill="#e78069" />
-      <path d="M72 23 L22 66 L69 64Z" fill="#76c1c0" stroke="#4c8291" strokeWidth={1.2} />
+      <polygon data-part="foresail" points="76,10 18,68 69,64" fill="#76c1c0" stroke="#4c8291" strokeWidth={1.2} />
       <Line d="M65 33 L40 56 L64 55" ink="#cdebe1" w={1.5} />
     </Part>
     <Line d="M76 10 V69" ink="#785a59" w={2.5} />
@@ -247,6 +274,8 @@ function Tractor({ p }: { p: Paint }) {
 }
 
 function House({ p }: { p: Paint }) {
+  const door = p.ornaments.find(o => o.place === 'door');
+  const doorShape = door?.path ?? 'M65 92 V70 Q64 57 77 57 Q91 57 90 70 V92Z';
   return <>
     <Skin p={p} />
     <path d="M25 51 L65 19 L128 59 V92 H34 L25 79Z" fill={p.body} />
@@ -255,9 +284,12 @@ function House({ p }: { p: Paint }) {
     <Line d="M26 44 L64 16 M86 27 L117 47" ink="#f3b39a" w={1.6} />
     <circle cx="74" cy="40" r="6.8" fill="#6ba6ad" stroke="#b37e62" strokeWidth={2} />
     <Line d="M70 39 q2 -3 5 -3" ink="#c7e9d8" w={1.3} />
-    <path d="M65 92 V70 Q64 57 77 57 Q91 57 90 70 V92Z" fill="#395d71" />
+    {door && <path d="M60 88 H97 L100 92 H58Z" fill="#caa287" stroke="#95796b" strokeWidth={.8} />}
+    <path d={doorShape} fill="#395d71" />
     <Part name="opening-door" motion="flap" pivot="65px 76px" duration={950} times={2}>
-      <path d="M65 92 V70 Q64 57 77 57 Q91 57 90 70 V92Z" fill="#69a6aa" stroke="#4d777f" /><Details p={p} place="door" /><circle cx="85" cy="77" r="1.6" fill="#ffda87" />
+      <path d={doorShape} fill={door?.fill ?? '#69a6aa'} stroke={door?.ink ?? '#4d777f'} />
+      {door && <Line d="M68 73 v10 M73 62 q6 -5 12 0" ink="#80b5b8" w={1.2} />}
+      <circle cx="85" cy="77" r="1.6" fill="#ffda87" />
     </Part>
     {[40,100].map(x => <g key={x} transform={`translate(${x} 60)`}>
       <path d="M0 0 H15 V17 H0Z" fill="#8bc1bd" stroke="#b08064" strokeWidth={1.6} />
@@ -412,7 +444,7 @@ export function DotDrawingArt({ id, mode, reducedMotion = false }: Props) {
         </defs>
         <g className="dot-paint-in">
           <g className={`dot-character dot-character--${entry.soundId}`}><Subject p={p} /><Details p={p} place="body" /></g>
-          <Details p={p} place="scene" />
+          <Details p={p} place="scene" /><CompanionMarks id={id} />
         </g>
       </>}
   </g>;

@@ -26,6 +26,20 @@ describe('dot drawing art', () => {
     expect(render(true)).toBe(render(false).replace('data-motion="on"','data-motion="off"'));
   });
 
+  it('registers the advanced sail-climb centers to the painted foresail edge', () => {
+    const boat = DOT_DRAWINGS.find(s => s.id === 'sailboat-waves')!;
+    const xml = renderToStaticMarkup(<svg><DotDrawingArt id={boat.id} mode="sticker" /></svg>);
+    const vertices = /data-part="foresail" points="([^"]+)"/.exec(xml)![1]!.split(' ').map(p=>p.split(',').map(Number));
+    const [mast,bow] = vertices;
+    const dx = bow![0]! - mast![0]!, dy = bow![1]! - mast![1]!;
+    const climb = boat.points.slice(0,boat.starts[1]).filter(p => p.x*1.6 < 70 && p.y*1.05 < 60);
+    expect(climb.length).toBeGreaterThan(1);
+    for (const p of climb) {
+      const gap = Math.abs(dx*(p.y*1.05-mast![1]!)-dy*(p.x*1.6-mast![0]!))/Math.hypot(dx,dy);
+      expect(gap).toBeLessThan(1);
+    }
+  });
+
   it('does not cross-wire paint definitions across two simultaneous instances of a reward', () => {
     const out = renderToStaticMarkup(<svg><DotDrawingArt id="elephant" mode="reveal" /><DotDrawingArt id="elephant" mode="sticker" /></svg>);
     const defs = Array.from(out.matchAll(/ id="([^"]+)"/g), m => m[1]!);
