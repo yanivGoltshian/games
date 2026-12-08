@@ -7,6 +7,7 @@ import {
   STORAGE_SCHEMA_VERSION,
 } from './progression';
 import { normalizeChildName } from './childName';
+import { readDotStickers } from './dotStickers';
 import { DEFAULT_ENGLISH_VOICE_LOCALE } from './narrationVoice';
 import type {
   AppProgress,
@@ -222,11 +223,13 @@ export function migrateStoredProgress(
     const settings = sanitizeSettings(raw.settings, prefersReducedMotion);
     const domains = sanitizeDomains(raw.domains, base.domains);
     const domainStars = Object.values(domains).reduce((sum, domain) => sum + domain.stars, 0);
+    const dotStickers = readDotStickers(raw.dotStickers);
 
     return {
       version: STORAGE_SCHEMA_VERSION,
       updatedAt: Math.max(0, Math.round(asNumber(raw.updatedAt, now))),
-      totalStars: sanitizeTotalStars(raw.totalStars, domainStars),
+      totalStars: sanitizeTotalStars(raw.totalStars, domainStars + dotStickers.length),
+      dotStickers,
       settings,
       domains,
     };
@@ -241,6 +244,7 @@ export function migrateStoredProgress(
     version: STORAGE_SCHEMA_VERSION,
     updatedAt: Math.max(0, Math.round(asNumber(raw.updatedAt, now))),
     totalStars: sanitizeTotalStars(raw.totalStars, domainStars),
+    dotStickers: [],
     settings,
     domains,
   };

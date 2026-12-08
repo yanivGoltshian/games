@@ -84,6 +84,7 @@ export function createInitialProgress(prefersReducedMotion = false, now = Date.n
     version: STORAGE_SCHEMA_VERSION,
     updatedAt: now,
     totalStars: 0,
+    dotStickers: [],
     settings: createInitialSettings(prefersReducedMotion),
     domains: Object.fromEntries(DOMAIN_KEYS.map((domain) => [domain, createInitialDomainProgress()])) as AppProgress['domains'],
   };

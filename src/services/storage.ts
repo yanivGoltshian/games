@@ -1,12 +1,36 @@
 import { migrateStoredProgress, serializeProgress } from '../domain/persistence';
 import { getDomainMaxLevel, getMemoryStageWins, STANDARD_MAX_LEVEL } from '../domain/progression';
+import { readDotStickers } from '../domain/dotStickers';
 import type { AppProgress } from '../domain/types';
 
 export const STORAGE_KEY = 'sean-learning-adventure-progress';
 const PAIR_STAGES_KEY = `${STORAGE_KEY}:pair-stages:v1`;
+const DOT_STICKERS_KEY = `${STORAGE_KEY}:dot-stickers:v1`;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object';
+}
+
+function nonDomainStars(progress: AppProgress): number {
+  return progress.totalStars - Object.values(progress.domains).reduce((sum, domain) => sum + domain.stars, 0);
+}
+
+// Older clients keep the aggregate stars but strip unknown fields. A reset
+// removes that surplus; do not restore the old collection into a fresh profile.
+function restoreDotStickers(progress: AppProgress, storage: Storage): void {
+  const surplus = nonDomainStars(progress);
+  if (surplus <= 0) return;
+  try {
+    const raw = storage.getItem(DOT_STICKERS_KEY);
+    if (!raw) return;
+    const checkpoint: unknown = JSON.parse(raw);
+    if (!isRecord(checkpoint) || checkpoint.surplus !== surplus) return;
+    const ids = readDotStickers(checkpoint.ids);
+    if (ids.length <= surplus) progress.dotStickers = ids;
+  } catch (error) {
+    if (!(error instanceof SyntaxError || error instanceof DOMException)) throw error;
+    console.warn('Drawing sticker checkpoint could not be restored.');
+  }
 }
 
 function restorePairStages(progress: AppProgress, stored: unknown): void {
@@ -35,7 +59,11 @@ export function loadProgress(prefersReducedMotion = false, storage?: Storage | n
     if (storage === undefined && typeof window !== 'undefined') storage = window.localStorage;
     if (!storage) return migrateStoredProgress(null, { prefersReducedMotion });
     const raw = storage.getItem(STORAGE_KEY);
-    const progress = migrateStoredProgress(raw ? JSON.parse(raw) : null, { prefersReducedMotion });
+    const stored: unknown = raw ? JSON.parse(raw) : null;
+    const progress = migrateStoredProgress(stored, { prefersReducedMotion });
+    if (isRecord(stored) && stored.version === progress.version && !('dotStickers' in stored)) {
+      restoreDotStickers(progress, storage);
+    }
     try {
       const pairStages = storage.getItem(PAIR_STAGES_KEY);
       if (pairStages) restorePairStages(progress, JSON.parse(pairStages));
@@ -70,9 +98,13 @@ export function saveProgress(progress: AppProgress, storage: Storage | null = ty
       }
     : progress;
   storage.setItem(STORAGE_KEY, serializeProgress(compatible));
+  if (progress.dotStickers.length > 0) {
+    storage.setItem(DOT_STICKERS_KEY, JSON.stringify({ surplus: nonDomainStars(progress), ids: progress.dotStickers }));
+  }
 }
 
 export function clearProgress(storage: Storage | null = typeof window !== 'undefined' ? window.localStorage : null): void {
   storage?.removeItem(STORAGE_KEY);
   storage?.removeItem(PAIR_STAGES_KEY);
+  storage?.removeItem(DOT_STICKERS_KEY);
 }

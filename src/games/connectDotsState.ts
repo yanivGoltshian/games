@@ -1,3 +1,6 @@
+import { isDrawingId } from '../domain/dotStickers';
+import type { AppProgress } from '../domain/types';
+
 export interface TracePoint {
   readonly x: number;
   readonly y: number;
@@ -31,6 +34,29 @@ export interface DotTraceState {
 export function createDotTraceState(stage = 1): DotTraceState {
   dotCountForStage(stage);
   return { stage, phase: 'tracing', confirmed: 0, pointer: null };
+}
+
+export function nextUncollectedDotStage(profile: AppProgress): number {
+  return profile.dotStickers.length + 1;
+}
+
+export function recordDotDrawing(
+  profile: AppProgress,
+  trace: DotTraceState,
+  drawingId: string,
+  now = Date.now(),
+): AppProgress {
+  if (!isDrawingId(drawingId)) throw new TypeError('Expected a stable drawing ID.');
+  if (trace.phase !== 'complete' || trace.stage !== nextUncollectedDotStage(profile)
+    || trace.confirmed !== dotCountForStage(trace.stage) || profile.dotStickers.includes(drawingId)) {
+    return profile;
+  }
+  return {
+    ...profile,
+    updatedAt: now,
+    totalStars: profile.totalStars + 1,
+    dotStickers: [...profile.dotStickers, drawingId],
+  };
 }
 
 type TraceAction =
