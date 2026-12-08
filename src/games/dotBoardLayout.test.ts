@@ -11,6 +11,7 @@ describe('physical drawing boards', () => {
       expect(artWidth / artHeight).toBeCloseTo(640 / 420);
       const { dots, hitRadius } = layout;
       expect(hitRadius).toBeGreaterThanOrEqual(24);
+      if (width === 320 && drawing.id === 'weather') expect(visibleDotLabels(dots, 20).size).toBeLessThanOrEqual(5);
       for (let next = 0; next < dots.length; next++) {
         const visible = [...visibleDotLabels(dots, next)];
         expect(visible).toContain(next);

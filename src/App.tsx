@@ -20,6 +20,7 @@ import { SortingGame } from './games/SortingGame';
 import { WordGardenGame } from './games/WordGardenGame';
 import { ConnectDotsGame } from './games/ConnectDotsGame';
 import { recordDotDrawing } from './games/connectDotsState';
+import { gameMeta } from './content/games';
 
 function navigate(path: string) {
   speechService.cancelAll('navigation');
@@ -75,9 +76,9 @@ export default function App() {
   }, [progress.settings.languageMode, progress.settings.reducedMotion, route]);
 
   useEffect(() => {
-    const title = childGreeting(progress.settings.childName, progress.settings.languageMode);
-    document.title = title;
-  }, [progress.settings.childName, progress.settings.languageMode]);
+    document.title = route.kind === 'game' && route.domain === 'connectDots'
+      ? gameMeta.connectDots.title : childGreeting(progress.settings.childName, progress.settings.languageMode);
+  }, [progress.settings.childName, progress.settings.languageMode, route]);
 
   const unlockMedia = useCallback(() => {
     if (route.kind !== 'game' || route.domain !== 'connectDots') speechService.unlock(progress.settings);

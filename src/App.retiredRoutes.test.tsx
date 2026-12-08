@@ -62,6 +62,25 @@ describe('retired activity routes', () => {
     delete reactActEnvironment.IS_REACT_ACT_ENVIRONMENT;
   });
 
+  it('keeps the entire drawing route Hebrew even when an existing profile plays its other games in English', async () => {
+    localStorage.setItem('sean-learning-adventure-progress', JSON.stringify({ version: 6, settings: { languageMode: 'en' } }));
+    window.history.replaceState(null, '', '#/games/connectDots');
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => root.render(<App />));
+      expect(document.documentElement.lang).toBe('he');
+      expect(document.documentElement.dir).toBe('rtl');
+      expect(document.title).toBe('מחברים נקודות לחיים');
+      expect(host.querySelector('[data-drawing="fish"]')).not.toBeNull();
+    } finally {
+      await act(() => root.unmount());
+      host.remove();
+      localStorage.clear();
+    }
+  });
+
   it.each(RETIRED_ROUTES)(
     'fails %s closed before media, timers, or microphone can start',
     async (retiredRoute) => {

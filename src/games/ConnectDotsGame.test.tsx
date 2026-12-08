@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DOT_ENCOURAGEMENT, getDotNumberSpeech } from '../content/dotSpeech';
 import { createInitialSettings } from '../domain/progression';
 import { ConnectDotsAudio } from '../services/connectDotsAudio';
-import { recordedSpeechPlayer } from '../services/recordedSpeech';
+import { dotRecordedSpeechPlayer } from '../services/dotRecordedSpeech';
 import { ConnectDotsGame } from './ConnectDotsGame';
 
 // Collinear geometry makes ONE native move cross four targets; the real
@@ -53,7 +53,7 @@ describe('drawing round audio and navigation', () => {
   };
   it('speaks every number from one swipe once, reveals immediately, and waits for the last number before celebration and automatic advance', async () => {
     let finishLast!: () => void;
-    const played = vi.spyOn(recordedSpeechPlayer, 'play').mockImplementation(async options => {
+    const played = vi.spyOn(dotRecordedSpeechPlayer, 'play').mockImplementation(async options => {
       if (options.text === getDotNumberSpeech(5).he) await new Promise<void>(resolve => { finishLast = resolve; });
     });
     await render();
@@ -72,8 +72,8 @@ describe('drawing round audio and navigation', () => {
   });
   it('manual next cancels queued numerals and never lets an old-stage timer skip the next board', async () => {
     let finishFirst!: () => void;
-    const played = vi.spyOn(recordedSpeechPlayer, 'play').mockImplementation(() => new Promise(resolve => { finishFirst = resolve; }));
-    const cancel = vi.spyOn(recordedSpeechPlayer, 'cancel');
+    const played = vi.spyOn(dotRecordedSpeechPlayer, 'play').mockImplementation(() => new Promise(resolve => { finishFirst = resolve; }));
+    const cancel = vi.spyOn(dotRecordedSpeechPlayer, 'cancel');
     await render(); await swipe();
     expect(played).toHaveBeenCalledTimes(1);
     await act(() => host.querySelector<HTMLButtonElement>('.living-dots__next')!.click());

@@ -10,7 +10,10 @@ assert(output, 'Provide a directory for screenshots and the journey receipt.');
 await mkdir(output, { recursive: true });
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: 'chrome' });
-const manifest = JSON.parse(await readFile(new URL('../public/speech/manifest.json', import.meta.url), 'utf8'));
+const manifest = JSON.parse(await readFile(new URL('../public/speech/dot-counting-v1.manifest.json', import.meta.url), 'utf8'));
+const units = ['אחת', 'שתיים', 'שלוש', 'ארבע', 'חמש', 'שש', 'שבע', 'שמונה', 'תשע'];
+const countWords = [...units, 'עשר', 'אחת עשרה', 'שתים עשרה', ...units.slice(2).map(u => `${u} עשרה`),
+  ...['עשרים', 'שלושים', 'ארבעים', 'חמישים'].flatMap(t => [t, ...units.map(u => `${t} ו${u}`)])];
 const receipt = { chrome: browser.version(), stages: [], captures: [], offlineNumbers: [] };
 const context = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
 const page = await context.newPage();
@@ -64,20 +67,32 @@ async function assertHeard(words) {
     return [clip.offset, clip.duration];
   });
   await page.waitForFunction(expected => {
-    let seen = 0;
-    for (const clip of window.dotEnded) {
-      if (clip[0] === expected[seen][0] && clip[1] === expected[seen][1] && ++seen === expected.length) return true;
-    }
-    return false;
-  }, clips, { timeout: 17000 });
-  receipt.offlineNumbers.push(...words);
+    return window.dotEnded.length >= expected;
+  }, clips.length, { timeout: Math.ceil(clips.reduce((total, [,duration]) => total + duration, 0) * 1000) + 10000 });
+  assert.deepEqual(await page.evaluate(() => window.dotEnded), clips, 'Each real Hebrew clip must finish once, in order.');
+  assert.deepEqual(await page.evaluate(() => window.dotTruncated), [], 'No number may be cut short by an automatic transition.');
+  receipt.offlineNumbers.push(...words.filter(word => countWords.includes(word)));
 }
 try {
   await page.addInitScript(() => {
     window.dotEnded = [];
+    window.dotTruncated = [];
+    window.dotDecodes = [];
+    const decode = BaseAudioContext.prototype.decodeAudioData;
+    BaseAudioContext.prototype.decodeAudioData = function (...args) {
+      const result = decode.apply(this, args);
+      result.then(buffer => window.dotDecodes.push(buffer.duration), () => {});
+      return result;
+    };
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
-      if (args.length === 3) this.addEventListener('ended', () => window.dotEnded.push(args.slice(1)), { once: true });
+      if (args.length === 3) {
+        const from = this.context.currentTime;
+        this.addEventListener('ended', () => {
+          window.dotEnded.push(args.slice(1));
+          if (this.context.currentTime - from < args[2] - .05) window.dotTruncated.push(args.slice(1));
+        }, { once: true });
+      }
       return start.apply(this, args);
     };
   });
@@ -116,6 +131,10 @@ try {
       assert.equal(await stage.getAttribute('data-confirmed'), '1', 'A second finger must not trace for the primary finger.');
     }
     if (s === 2) await mute();
+    if (s === 28) {
+      await page.locator('.living-dots__rail button').last().tap();
+      await page.evaluate(() => { window.dotEnded = []; window.dotTruncated = []; });
+    }
     for (let n = 1; n <= count; n++) {
       if (n === 5 && s === 11) {
         await finger('touchEnd');
@@ -124,12 +143,6 @@ try {
         assert.equal(await stage.getAttribute('data-confirmed'), '4');
         await finger('touchStart', [await dot(4)]);
         touching = true;
-      }
-      if (s === 28 && n === 56) {
-        if (touching) await finger('touchEnd');
-        touching = false;
-        await page.locator('.living-dots__rail button').last().tap();
-        await page.evaluate(() => { window.dotEnded = []; });
       }
       minLabels = Math.min(minLabels, await layout());
       const needsPress = await stage.locator('.living-dots__status').innerText();
@@ -152,9 +165,17 @@ try {
     const profile = await saved();
     assert.equal(profile.totalStars, s);
     assert.equal(profile.dotStickers.at(-1), id);
-    if ([1, 3, 11, 28].includes(s)) await snapshot(`${id}-awake`);
-    if (s === 1) await assertHeard(['אחת', 'שתיים', 'שלוש', 'ארבע', 'חמש']);
-    if (s === 28) await assertHeard(['חמישים ושבע', 'חמישים ושמונה', 'חמישים ותשע']);
+    if ([1, 3, 11, 28].includes(s)) {
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.living-dots__finished-ink')).opacity === '0');
+      await snapshot(`${id}-awake`);
+    }
+    if (s === 1 || s === 28) await assertHeard([...countWords.slice(0, count - 1), 'עוד נקודה אחת!',
+      countWords[count - 1], s === 1 ? 'כל הכבוד!' : 'מצוין!']);
+    if (s === 28) {
+      receipt.decodedDurations = await page.evaluate(() => window.dotDecodes);
+      assert(receipt.decodedDurations.length >= 4 && Math.max(...receipt.decodedDurations) < 60.1,
+        `Unexpected decoded audio duration: ${receipt.decodedDurations}`);
+    }
     receipt.stages.push({ stage: s, id, dots: count, minVisibleLabels: minLabels, ...page.viewportSize() });
     if (s !== 1 && s !== 28) await stage.locator('.living-dots__next').tap();
     if (s === 3) {

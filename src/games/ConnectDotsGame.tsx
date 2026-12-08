@@ -190,7 +190,8 @@ function DrawingRound({ stage, paused, volume, reducedMotion, onComplete, onAdva
         {!complete && layout.dots.map((point, index) => {
           const isNext = index === trace.confirmed, anchor = anchors[index]!;
           const isResume = !trace.pointer && index === trace.confirmed - 1 && !layout.starts.includes(trace.confirmed);
-          if (!labels.has(index)) return <circle key={index} cx={anchor.x} cy={anchor.y} r="3" fill="#659994" aria-hidden="true" />;
+          if (!labels.has(index)) return <circle key={index} cx={anchor.x} cy={anchor.y} r="3.5"
+            fill={index < trace.confirmed ? '#0c6375' : '#659994'} aria-hidden="true" />;
           return <g key={index} className="living-dots__dot" data-number={index + 1} data-next={isNext}
             data-done={index < trace.confirmed} data-resume={isResume} role="button" tabIndex={isNext ? 0 : -1}
             aria-label={`נקודה ${index + 1}`} aria-disabled={!isNext}

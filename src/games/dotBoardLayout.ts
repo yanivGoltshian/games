@@ -16,20 +16,17 @@ export function placeDotBoard(stage: number, points: readonly TracePoint[], star
   // distant-in-sequence badges can share space, but never at the same time.
   for (let pass = 0; pass < 100; pass++) {
     let largest = 0;
-    for (let i = 0; i < dots.length; i++) {
-      const a = dots[i]!;
-      for (let j = i + 1; j < Math.min(i + 4, dots.length); j++) {
-        const b = dots[j]!;
-        const dx = b.x - a.x, dy = b.y - a.y;
-        const distance = Math.hypot(dx, dy);
-        const overlap = CLEARANCE - distance;
-        if (overlap <= 0.02) continue;
-        largest = Math.max(largest, overlap);
-        const ox = (distance ? dx / distance : 1) * overlap / 2;
-        const oy = (distance ? dy / distance : 0) * overlap / 2;
-        a.x = clamp(a.x - ox, width); a.y = clamp(a.y - oy, height);
-        b.x = clamp(b.x + ox, width); b.y = clamp(b.y + oy, height);
-      }
+    for (let i = 1; i < dots.length; i++) {
+      const a = dots[i - 1]!, b = dots[i]!;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const distance = Math.hypot(dx, dy);
+      const overlap = CLEARANCE - distance;
+      if (overlap <= 0.02) continue;
+      largest = Math.max(largest, overlap);
+      const ox = (distance ? dx / distance : 1) * overlap / 2;
+      const oy = (distance ? dy / distance : 0) * overlap / 2;
+      a.x = clamp(a.x - ox, width); a.y = clamp(a.y - oy, height);
+      b.x = clamp(b.x + ox, width); b.y = clamp(b.y + oy, height);
     }
     if (!largest) break;
   }
@@ -38,7 +35,8 @@ export function placeDotBoard(stage: number, points: readonly TracePoint[], star
 
 export function visibleDotLabels(dots: readonly TracePoint[], next: number): Set<number> {
   const visible = new Set<number>();
-  const order = [next, next - 1, ...dots.map((_, i) => (Math.max(0, next) + i + 1) % dots.length)];
+  const crowded = dots.some((a, i) => dots.slice(i + 1).some(b => Math.hypot(a.x - b.x, a.y - b.y) < RADIUS * 2));
+  const order = crowded ? [next, next - 1, next + 1, next + 2, next + 3] : dots.map((_, i) => i);
   for (const index of order) {
     const dot = dots[index];
     if (dot && [...visible].every(other => Math.hypot(dot.x - dots[other]!.x, dot.y - dots[other]!.y) >= RADIUS * 2)) {

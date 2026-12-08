@@ -29,7 +29,7 @@
 .living-dots__rail > :last-child, .living-dots__footer > :last-child { justify-self: end; }
 .living-dots__round-button svg, .living-dots__small svg { width: 28px; height: 28px; }
 .living-dots__round-button[data-muted="true"] i { position: absolute; width: 30px; height: 3px; background: currentColor; transform: rotate(-48deg); }
-.living-dots__round { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.living-dots__round { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) clamp(74px, 10dvh, 88px); }
 .living-dots__round[hidden] { display: none; }
 .living-dots__surface { position: relative; min-width: 0; min-height: 0; }
 .living-dots__board { display: block; position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -76,4 +76,5 @@
 }
 @media (max-height: 400px) {
   .living-dots__rail, .living-dots__footer { min-height: 0; padding-block: 2px; }
+  .living-dots__round { grid-template-rows: minmax(0, 1fr) 60px; }
 }

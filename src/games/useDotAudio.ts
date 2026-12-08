@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { ConnectDotsAudio, type DotSoundObject } from '../services/connectDotsAudio';
-import { recordedSpeechPlayer } from '../services/recordedSpeech';
+import { dotRecordedSpeechPlayer } from '../services/dotRecordedSpeech';
 
 export function useDotAudio(volume: number) {
   const audio = useRef<ConnectDotsAudio | null>(null);
@@ -9,7 +9,7 @@ export function useDotAudio(volume: number) {
   const currentVolume = useRef(volume);
   const cancel = useCallback(() => {
     generation.current++;
-    recordedSpeechPlayer.cancel();
+    dotRecordedSpeechPlayer.cancel();
     queue.current = Promise.resolve();
     audio.current?.stop();
   }, []);
@@ -31,7 +31,7 @@ export function useDotAudio(volume: number) {
       let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
         await audio.current.withNarration(() => Promise.race([
-          recordedSpeechPlayer.play({ text, locale: 'he-IL', volume: currentVolume.current, onStart: () => undefined }),
+          dotRecordedSpeechPlayer.play({ text, locale: 'he-IL', volume: currentVolume.current, onStart: () => undefined }),
           new Promise<never>((_, reject) => {
             timeout = setTimeout(() => reject(new Error('Drawing narration timed out.')), 4500);
           }),
