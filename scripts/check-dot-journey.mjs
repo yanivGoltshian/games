@@ -177,6 +177,7 @@ try {
         `Unexpected decoded audio duration: ${receipt.decodedDurations}`);
     }
     receipt.stages.push({ stage: s, id, dots: count, minVisibleLabels: minLabels, ...page.viewportSize() });
+    console.log(`Stage ${s}: ${id}, ${count} ordered dots${s === 1 || s === 28 ? ', all offline number clips finished' : ''}.`);
     if (s !== 1 && s !== 28) await stage.locator('.living-dots__next').tap();
     if (s === 3) {
       await page.reload();
@@ -194,6 +195,7 @@ try {
   await page.locator('.living-dots__rail button').first().tap();
   await page.reload();
   await page.locator('[data-domain="connectDots"] button').tap();
+  await page.locator('.living-dots__album').waitFor();
   assert.equal(await page.locator('.living-dots__album li button').count(), 28);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.locator('.living-dots__album li button').first().tap();
