@@ -42,7 +42,7 @@ class Context extends EventTarget {
 
 const audible = { quietMode: false, soundLevel: .7 };
 const objects: DotSoundObject[] = [
-  'fish', 'sailboat', 'teddy', 'airplane', 'butterfly', 'car', 'tractor', 'house', 'elephant', 'train', 'spaceship', 'dinosaur', 'duck',
+  'fish', 'sailboat', 'teddy', 'airplane', 'butterfly', 'car', 'tractor', 'house', 'elephant', 'train', 'spaceship', 'dinosaur', 'duck', 'weather',
 ];
 
 function peak(samples: Float32Array) {
@@ -76,7 +76,7 @@ describe('connect-the-dots audio', () => {
 
   afterEach(() => { audio.dispose(); vi.restoreAllMocks(); });
 
-  it('renders thirteen distinct short, bounded object sounds with silence at both edges', () => {
+  it('renders distinct short, bounded object sounds with silence at both edges', () => {
     const signatures = new Set<string>();
     for (const object of objects) {
       audio.playObject(object);
@@ -117,6 +117,16 @@ describe('connect-the-dots audio', () => {
     expect(crossings(quack, .015, .065)).toBeGreaterThan(crossings(quack, .1, .15));
     expect(crossings(quack, .17, .23)).toBe(0);
     expect(crossings(quack, .25, .32)).toBeGreaterThan(10);
+  });
+
+  it('renders the weather reveal as soft continuous rainfall without a sudden loud impact', () => {
+    audio.playObject('weather');
+    const rain = latest().buffer;
+    expect(peak(rain.pcm)).toBeLessThan(.065);
+    for (const t of [.1, .3, .5, .7]) {
+      expect(crossings(rain, t, t + .1)).toBeGreaterThan(100);
+    }
+    expect(peak(rain.pcm.subarray(0, Math.round(.02 * rain.sampleRate)))).toBeLessThan(.001);
   });
 
   it('keeps the seamless music bed quieter than the short success chime and never stacks repeated music starts', () => {

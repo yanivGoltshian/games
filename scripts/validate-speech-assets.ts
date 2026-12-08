@@ -75,6 +75,11 @@ const EXPECTED_SPRITES = {
     bytes: 32_684,
     sha256: '2f4df20fc959bc1a7b4781e730108002325f7008ab9475d9b7306a7db61c4e62',
   },
+  '/speech/dot-numbers-he-IL-v3.mp3': {
+    count: 30,
+    bytes: 480_620,
+    sha256: '20bd99e547894b27b499ab3c5f042610e547dbe30313bdc32ca2a3840d42fb5d',
+  },
 } as const;
 
 interface ManifestClip {

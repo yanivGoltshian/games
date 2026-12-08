@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 
-it.each(['fresh', 'v32', 'v33', 'v34'])('installs a fresh story catalog without stranding old Garden tabs (upgrade=%s)', async (upgrade) => {
+it.each(['fresh', 'v32', 'v33', 'v34', 'v35'])('installs a fresh story catalog without stranding old Garden tabs (upgrade=%s)', async (upgrade) => {
   const install = new Map<string, (event: { waitUntil: (p: Promise<void>) => void }) => void>();
   const self = { addEventListener: install.set.bind(install), skipWaiting: vi.fn() };
   const fresh = { version: 2, entries: { question: 'corrected', story: 'new' } };
@@ -38,10 +38,12 @@ it.each(['fresh', 'v32', 'v33', 'v34'])('installs a fresh story catalog without 
   await done;
   expect(JSON.parse(stored.get('/speech/manifest.json?rev=garden-stories-v2')!)).toEqual(fresh);
   expect(JSON.parse(stored.get('/speech/manifest.json?rev=dot-numbers-v2')!)).toEqual(fresh);
+  expect(JSON.parse(stored.get('/speech/manifest.json?rev=dot-numbers-v3')!)).toEqual(fresh);
   expect(stored.get('/speech/dot-numbers-he-IL-v1.mp3')).toBe('bundled');
   expect(stored.get('/speech/dot-numbers-he-IL-v2.mp3')).toBe('bundled');
+  expect(stored.get('/speech/dot-numbers-he-IL-v3.mp3')).toBe('bundled');
   expect(JSON.parse(stored.get('/speech/manifest.json?rev=garden-stories-v1')!).entries)
-    .toEqual(['v33', 'v34'].includes(upgrade) ? { retired: 'original', ...fresh.entries } : fresh.entries);
+    .toEqual(['v33', 'v34', 'v35'].includes(upgrade) ? { retired: 'original', ...fresh.entries } : fresh.entries);
   expect(JSON.parse(stored.get('/speech/manifest.json')!).entries)
     .toEqual(upgrade !== 'fresh' ? { retired: 'original', ...fresh.entries } : fresh.entries);
   expect(stored.get('/assets/garden/story-art.svg')).toBe('bundled');

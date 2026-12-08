@@ -54,6 +54,7 @@ describe('recorded speech asset coverage', () => {
         '/speech/garden-stories-en-GB-v2.mp3',
         '/speech/dot-numbers-he-IL-v1.mp3',
         '/speech/dot-numbers-he-IL-v2.mp3',
+        '/speech/dot-numbers-he-IL-v3.mp3',
       ]),
     );
     for (const entry of Object.values(manifest.entries)) {
@@ -65,10 +66,10 @@ describe('recorded speech asset coverage', () => {
   it('pre-caches the revised manifest and every referenced speech pack for installed offline use', () => {
     const serviceWorker = readFileSync(resolve('public/sw.js'), 'utf8');
 
-    expect(serviceWorker).toContain("sean-learning-adventure-v35");
+    expect(serviceWorker).toContain("sean-learning-adventure-v36");
     expect(serviceWorker).toContain("'/speech/manifest.json'");
     const appShell = serviceWorker.match(/const APP_SHELL = \[(.*?)\];/s)?.[1] ?? '';
-    expect(appShell).toContain("'/speech/manifest.json?rev=dot-numbers-v2'");
+    expect(appShell).toContain("'/speech/manifest.json?rev=dot-numbers-v3'");
     const manifest = JSON.parse(readFileSync('public/speech/manifest.json', 'utf8')) as Manifest;
     for (const src of new Set(Object.values(manifest.entries).map(clip => clip.src))) {
       expect(appShell).toContain(`'${src}'`);
@@ -115,7 +116,7 @@ describe('recorded speech pronunciation layer', () => {
   it('keeps the approved garden and memory phrases without duplicate recording keys', () => {
     for (const locale of ['he-IL', 'en-US', 'en-GB']) {
       const entries = byLocale(locale);
-      expect(entries).toHaveLength(locale === 'he-IL' ? 711 : 689);
+      expect(entries).toHaveLength(locale === 'he-IL' ? 741 : 689);
       const keys = entries.map((entry) => entry.text);
       expect(new Set(keys).size).toBe(entries.length);
     }
@@ -123,7 +124,7 @@ describe('recorded speech pronunciation layer', () => {
 
   it('gives every Hebrew entry a pointed spokenText that strips back to the source', () => {
     const hebrew = byLocale('he-IL');
-    expect(hebrew).toHaveLength(711);
+    expect(hebrew).toHaveLength(741);
     for (const entry of hebrew) {
       expect(entry.spokenText, `missing spokenText for ${entry.text}`).toBeTruthy();
       const spoken = entry.spokenText as string;
@@ -207,6 +208,9 @@ describe('recorded speech pronunciation layer', () => {
       'אחת עשרה', 'שתים עשרה', 'שלוש עשרה', 'ארבע עשרה', 'חמש עשרה', 'שש עשרה',
       'שבע עשרה', 'שמונה עשרה', 'תשע עשרה', 'עשרים', 'עשרים ואחת', 'עשרים ושתיים',
       'עשרים ושלוש', 'עשרים וארבע', 'עשרים וחמש', 'עשרים ושש', 'עשרים ושבע', 'עשרים ושמונה', 'עשרים ותשע',
+      ...['שלושים', 'ארבעים', 'חמישים'].flatMap(tens =>
+        ['', ' ואחת', ' ושתיים', ' ושלוש', ' וארבע', ' וחמש', ' ושש', ' ושבע', ' ושמונה', ' ותשע']
+          .map(unit => tens + unit)),
     ];
     const pack = '/speech/dot-numbers-he-IL-v1.mp3';
     const keys = new Map(byLocale('he-IL').map(entry => [entry.text, entry.spokenText]));
@@ -214,8 +218,7 @@ describe('recorded speech pronunciation layer', () => {
       const { he, spokenHe } = getDotNumberSpeech(i + 1);
       expect(he).toBe(word);
       expect(keys.get(he)).toBe(spokenHe);
-      const expectedSprite = i < 10 ? '/speech/he-IL.mp3' : i < 27 ? pack : '/speech/dot-numbers-he-IL-v2.mp3';
-      expect(manifest.entries[`he-IL\u0000${he}`]?.src).toBe(expectedSprite);
+      if (i < 10) expect(manifest.entries[`he-IL\u0000${he}`]?.src).toBe('/speech/he-IL.mp3');
     });
     expect([DOT_ENCOURAGEMENT.praise.he, DOT_ENCOURAGEMENT.excellent.he, DOT_ENCOURAGEMENT.oneLeft.he])
       .toEqual(['כל הכבוד!', 'מצוין!', 'עוד נקודה אחת!']);
@@ -223,21 +226,22 @@ describe('recorded speech pronunciation layer', () => {
     // valid audio, but it would tell the child the wrong number.
     for (const [sprite, texts] of [
       [pack, [...words.slice(10, 27), ...Object.values(DOT_ENCOURAGEMENT).map(line => line.he)]],
-      ['/speech/dot-numbers-he-IL-v2.mp3', words.slice(27)],
+      ['/speech/dot-numbers-he-IL-v2.mp3', words.slice(27, 29)],
+      ['/speech/dot-numbers-he-IL-v3.mp3', words.slice(29)],
     ] as const) {
       const inPlaybackOrder = Object.entries(manifest.entries).filter(([, clip]) => clip.src === sprite)
         .sort(([, a], [, b]) => a.offset - b.offset).map(([key]) => key);
       expect(inPlaybackOrder).toEqual(byLocale('he-IL').filter(({ text }) => texts.includes(text))
         .map(({ text }) => `he-IL\u0000${text}`));
     }
-    for (const unsupported of [0, 1.5, 30]) expect(() => getDotNumberSpeech(unsupported)).toThrow(RangeError);
+    for (const unsupported of [0, 1.5, 60]) expect(() => getDotNumberSpeech(unsupported)).toThrow(RangeError);
   });
 
-  it('contains exactly the current 2,089 clips and no retired sprites', () => {
+  it('contains exactly the current 2,119 clips and no retired sprites', () => {
     const manifest = JSON.parse(
       readFileSync(resolve('public/speech/manifest.json'), 'utf8'),
     ) as Manifest;
-    expect(Object.keys(manifest.entries)).toHaveLength(2089);
+    expect(Object.keys(manifest.entries)).toHaveLength(2119);
     expect(JSON.stringify(manifest.entries)).not.toContain('toy-phone');
     expect(JSON.stringify(manifest.entries)).not.toContain('story-that-waits');
   });

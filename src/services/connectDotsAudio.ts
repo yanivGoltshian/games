@@ -63,6 +63,11 @@ const objects = {
     layer(0, .14, 147, 63, .091, 'wood'), layer(.22, .15, 147, 65, .088, 'wood'),
     layer(.41, .53, 198, 83, .079, 'reed', 16), layer(.42, .46, 1300, 320, .061, 'air'),
   ],
+  weather: [
+    layer(0, .99, 2450, 1800, .043, 'air'),
+    ...[.055, .16, .21, .35, .43, .56, .615, .78, .87].map((at, i) =>
+      layer(at, .038 + (i % 3) * .007, 2300 + (i % 4) * 240, 1150, .049, 'air')),
+  ],
 } satisfies Record<string, Layer[]>;
 
 export type DotSoundObject = keyof typeof objects;

@@ -95,7 +95,7 @@ export class RecordedSpeechPlayer implements RecordedSpeechBackend {
     private readonly fetcher: typeof fetch = (...args) => fetch(...args),
     private readonly enabled: () => boolean = shouldUseRecordedSpeech,
     // A cache-first worker for the preceding release may still control this tab.
-    private readonly manifestPath = '/speech/manifest.json?rev=dot-numbers-v2',
+    private readonly manifestPath = '/speech/manifest.json?rev=dot-numbers-v3',
     private readonly validateManifest: RecordedSpeechManifestValidator = (manifest) => manifest,
   ) {}
 
