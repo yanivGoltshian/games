@@ -26,17 +26,21 @@ describe('dot drawing art', () => {
     expect(render(true)).toBe(render(false).replace('data-motion="on"','data-motion="off"'));
   });
 
-  it('registers the advanced sail-climb centers to the painted foresail edge', () => {
+  it('registers the advanced sail-climb and keel centers to their painted edges', () => {
     const boat = DOT_DRAWINGS.find(s => s.id === 'sailboat-waves')!;
     const xml = renderToStaticMarkup(<svg><DotDrawingArt id={boat.id} mode="sticker" /></svg>);
-    const vertices = /data-part="foresail" points="([^"]+)"/.exec(xml)![1]!.split(' ').map(p=>p.split(',').map(Number));
-    const [mast,bow] = vertices;
-    const dx = bow![0]! - mast![0]!, dy = bow![1]! - mast![1]!;
-    const climb = boat.points.slice(0,boat.starts[1]).filter(p => p.x*1.6 < 70 && p.y*1.05 < 60);
-    expect(climb.length).toBeGreaterThan(1);
-    for (const p of climb) {
-      const gap = Math.abs(dx*(p.y*1.05-mast![1]!)-dy*(p.x*1.6-mast![0]!))/Math.hypot(dx,dy);
-      expect(gap).toBeLessThan(1);
+    const perimeter = boat.points.slice(0,boat.starts[1]).map(p=>({x:p.x*1.6,y:p.y*1.05}));
+    for (const [part, offset, targets] of [
+      ['foresail', 0, perimeter.filter(p=>p.x<70 && p.y<60)],
+      ['hull', 2, perimeter.filter(p=>Math.abs(p.y-89)<.01)],
+    ] as const) {
+      const points = new RegExp(`data-part="${part}" points="([^"]+)"`).exec(xml)![1]!.split(' ').map(v=>v.split(',').map(Number));
+      const [a,b] = points.slice(offset,offset+2);
+      const dx = b![0]!-a![0]!, dy = b![1]!-a![1]!;
+      expect(targets.length).toBeGreaterThan(1);
+      for (const p of targets) {
+        expect(Math.abs(dx*(p.y-a![1]!)-dy*(p.x-a![0]!))/Math.hypot(dx,dy)).toBeLessThan(1);
+      }
     }
   });
 

@@ -166,7 +166,7 @@ function Sailboat({ p }: { p: Paint }) {
     </Part>
     <Line d="M76 10 V69" ink="#785a59" w={2.5} />
     <Part name="mast-pennant" pivot="77px 11px" amount={12}><path d="M77 9 Q88 4 96 10 L86 14 L77 14Z" fill="#ed9364" /></Part>
-    <path d="M18 68 Q70 71 143 68 L120 89 Q85 94 42 89Z" fill="#438998" stroke={p.ink} strokeWidth={1.5} />
+    <polygon data-part="hull" points="18,68 143,68 120,89 42,89" fill="#438998" stroke={p.ink} strokeWidth={1.5} />
     <path d="M21 70 Q81 74 139 70 L133 75 Q78 80 26 75Z" fill="#ffe9ad" />
     {[55,74,93,112].map(x => <circle key={x} cx={x} cy="82" r="2.7" fill="#c6ede1" stroke="#365d75" />)}
   </>;
