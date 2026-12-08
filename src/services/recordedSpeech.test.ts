@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
   RecordedSpeechPlayer,
   shouldUseRecordedSpeech,
   type RecordedSpeechEnvironment,
 } from './recordedSpeech';
+import { dotRecordedSpeechPlayer } from './dotRecordedSpeech';
+import { soundService } from './sound';
 
 const manifestUrl = '/speech/manifest.json?rev=dot-numbers-v3';
 const installedIPadEnvironment: RecordedSpeechEnvironment = {
@@ -48,6 +51,33 @@ const flush = async () => {
 };
 
 describe('recorded iPad speech', () => {
+  it('plays the first dot, a late number and encouragement without loading the global Hebrew sprite', async () => {
+    const { context, sources } = createContext();
+    const getContext = vi.spyOn(soundService, 'getContext').mockReturnValue(context);
+    const fetched: string[] = [];
+    vi.stubGlobal('fetch', async (input: string) => {
+      fetched.push(input);
+      if (input.includes('.json')) return new Response(readFileSync(`public${input.split('?')[0]}`, 'utf8'));
+      return new Response(new Uint8Array([1]));
+    });
+    try {
+      for (const [i, text] of ['אחת', 'חמישים ותשע', 'כל הכבוד!'].entries()) {
+        const playback = dotRecordedSpeechPlayer.play({ text, locale: 'he-IL', volume: .5, onStart: vi.fn() });
+        await vi.waitFor(() => expect(sources).toHaveLength(i + 1));
+        dotRecordedSpeechPlayer.cancel();
+        await playback;
+      }
+      expect(fetched).toEqual([
+        '/speech/dot-counting-v1.manifest.json',
+        '/speech/dot-counting-he-IL-v1.wav',
+        '/speech/dot-numbers-he-IL-v3.mp3',
+        '/speech/dot-numbers-he-IL-v1.mp3',
+      ]);
+    } finally {
+      getContext.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
   it('routes every Apple mobile context through recorded speech, not just standalone', () => {
     // iPad Safari, a normal browser tab (not installed / not standalone).
     expect(shouldUseRecordedSpeech({
