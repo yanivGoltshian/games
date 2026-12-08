@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { collectRecordedSpeechCatalog } from './recordedSpeechCatalog';
+import { DOT_ENCOURAGEMENT, getDotNumberSpeech } from './dotSpeech';
 import { GARDEN_DEFAULT_AVATAR, GARDEN_SENTENCES, GARDEN_SENTENCE_SPEECH_LINES } from './gardenSentences';
 import { learningConcepts } from './concepts';
 import { RECORDED_NARRATION_VOICE_NAMES } from '../domain/narrationVoice';
@@ -51,6 +52,8 @@ describe('recorded speech asset coverage', () => {
         '/speech/garden-stories-he-IL-v2.mp3',
         '/speech/garden-stories-en-US-v2.mp3',
         '/speech/garden-stories-en-GB-v2.mp3',
+        '/speech/dot-numbers-he-IL-v1.mp3',
+        '/speech/dot-numbers-he-IL-v2.mp3',
       ]),
     );
     for (const entry of Object.values(manifest.entries)) {
@@ -62,10 +65,10 @@ describe('recorded speech asset coverage', () => {
   it('pre-caches the revised manifest and every referenced speech pack for installed offline use', () => {
     const serviceWorker = readFileSync(resolve('public/sw.js'), 'utf8');
 
-    expect(serviceWorker).toContain("sean-learning-adventure-v34");
+    expect(serviceWorker).toContain("sean-learning-adventure-v35");
     expect(serviceWorker).toContain("'/speech/manifest.json'");
     const appShell = serviceWorker.match(/const APP_SHELL = \[(.*?)\];/s)?.[1] ?? '';
-    expect(appShell).toContain("'/speech/manifest.json?rev=garden-stories-v2'");
+    expect(appShell).toContain("'/speech/manifest.json?rev=dot-numbers-v2'");
     const manifest = JSON.parse(readFileSync('public/speech/manifest.json', 'utf8')) as Manifest;
     for (const src of new Set(Object.values(manifest.entries).map(clip => clip.src))) {
       expect(appShell).toContain(`'${src}'`);
@@ -112,7 +115,7 @@ describe('recorded speech pronunciation layer', () => {
   it('keeps the approved garden and memory phrases without duplicate recording keys', () => {
     for (const locale of ['he-IL', 'en-US', 'en-GB']) {
       const entries = byLocale(locale);
-      expect(entries).toHaveLength(689);
+      expect(entries).toHaveLength(locale === 'he-IL' ? 711 : 689);
       const keys = entries.map((entry) => entry.text);
       expect(new Set(keys).size).toBe(entries.length);
     }
@@ -120,7 +123,7 @@ describe('recorded speech pronunciation layer', () => {
 
   it('gives every Hebrew entry a pointed spokenText that strips back to the source', () => {
     const hebrew = byLocale('he-IL');
-    expect(hebrew).toHaveLength(689);
+    expect(hebrew).toHaveLength(711);
     for (const entry of hebrew) {
       expect(entry.spokenText, `missing spokenText for ${entry.text}`).toBeTruthy();
       const spoken = entry.spokenText as string;
@@ -197,11 +200,44 @@ describe('recorded speech pronunciation layer', () => {
     }
   });
 
-  it('contains exactly the current 2,067 clips and no retired sprites', () => {
+  it('maps each dot to its own Hebrew counting clip and reuses the original first ten', () => {
+    const manifest = JSON.parse(readFileSync('public/speech/manifest.json', 'utf8')) as Manifest;
+    const words = [
+      'אחת', 'שתיים', 'שלוש', 'ארבע', 'חמש', 'שש', 'שבע', 'שמונה', 'תשע', 'עשר',
+      'אחת עשרה', 'שתים עשרה', 'שלוש עשרה', 'ארבע עשרה', 'חמש עשרה', 'שש עשרה',
+      'שבע עשרה', 'שמונה עשרה', 'תשע עשרה', 'עשרים', 'עשרים ואחת', 'עשרים ושתיים',
+      'עשרים ושלוש', 'עשרים וארבע', 'עשרים וחמש', 'עשרים ושש', 'עשרים ושבע', 'עשרים ושמונה', 'עשרים ותשע',
+    ];
+    const pack = '/speech/dot-numbers-he-IL-v1.mp3';
+    const keys = new Map(byLocale('he-IL').map(entry => [entry.text, entry.spokenText]));
+    words.forEach((word, i) => {
+      const { he, spokenHe } = getDotNumberSpeech(i + 1);
+      expect(he).toBe(word);
+      expect(keys.get(he)).toBe(spokenHe);
+      const expectedSprite = i < 10 ? '/speech/he-IL.mp3' : i < 27 ? pack : '/speech/dot-numbers-he-IL-v2.mp3';
+      expect(manifest.entries[`he-IL\u0000${he}`]?.src).toBe(expectedSprite);
+    });
+    expect([DOT_ENCOURAGEMENT.praise.he, DOT_ENCOURAGEMENT.excellent.he, DOT_ENCOURAGEMENT.oneLeft.he])
+      .toEqual(['כל הכבוד!', 'מצוין!', 'עוד נקודה אחת!']);
+    // The generator concatenates in catalog order. A swapped index still decodes
+    // valid audio, but it would tell the child the wrong number.
+    for (const [sprite, texts] of [
+      [pack, [...words.slice(10, 27), ...Object.values(DOT_ENCOURAGEMENT).map(line => line.he)]],
+      ['/speech/dot-numbers-he-IL-v2.mp3', words.slice(27)],
+    ] as const) {
+      const inPlaybackOrder = Object.entries(manifest.entries).filter(([, clip]) => clip.src === sprite)
+        .sort(([, a], [, b]) => a.offset - b.offset).map(([key]) => key);
+      expect(inPlaybackOrder).toEqual(byLocale('he-IL').filter(({ text }) => texts.includes(text))
+        .map(({ text }) => `he-IL\u0000${text}`));
+    }
+    for (const unsupported of [0, 1.5, 30]) expect(() => getDotNumberSpeech(unsupported)).toThrow(RangeError);
+  });
+
+  it('contains exactly the current 2,089 clips and no retired sprites', () => {
     const manifest = JSON.parse(
       readFileSync(resolve('public/speech/manifest.json'), 'utf8'),
     ) as Manifest;
-    expect(Object.keys(manifest.entries)).toHaveLength(2067);
+    expect(Object.keys(manifest.entries)).toHaveLength(2089);
     expect(JSON.stringify(manifest.entries)).not.toContain('toy-phone');
     expect(JSON.stringify(manifest.entries)).not.toContain('story-that-waits');
   });

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 
-it.each(['fresh', 'v32', 'v33'])('installs a fresh story catalog without stranding old Garden tabs (upgrade=%s)', async (upgrade) => {
+it.each(['fresh', 'v32', 'v33', 'v34'])('installs a fresh story catalog without stranding old Garden tabs (upgrade=%s)', async (upgrade) => {
   const install = new Map<string, (event: { waitUntil: (p: Promise<void>) => void }) => void>();
   const self = { addEventListener: install.set.bind(install), skipWaiting: vi.fn() };
   const fresh = { version: 2, entries: { question: 'corrected', story: 'new' } };
@@ -26,7 +26,7 @@ it.each(['fresh', 'v32', 'v33'])('installs a fresh story catalog without strandi
     open: async () => cache,
     match: async (key: string, options: CacheQueryOptions & { cacheName: string }) =>
       upgrade !== 'fresh' && options.cacheName.endsWith(upgrade) &&
-        (key === '/speech/manifest.json' || (key.endsWith('v1') && upgrade === 'v33')) ? old.clone() : undefined,
+        (key === '/speech/manifest.json' || (key.endsWith('garden-stories-v1') && upgrade !== 'v32')) ? old.clone() : undefined,
   };
   class LocalRequest extends Request {
     constructor(path: string, init?: RequestInit) { super(new URL(path, origin), init); }
@@ -37,8 +37,11 @@ it.each(['fresh', 'v32', 'v33'])('installs a fresh story catalog without strandi
   install.get('install')!({ waitUntil: p => { done = p; } });
   await done;
   expect(JSON.parse(stored.get('/speech/manifest.json?rev=garden-stories-v2')!)).toEqual(fresh);
+  expect(JSON.parse(stored.get('/speech/manifest.json?rev=dot-numbers-v2')!)).toEqual(fresh);
+  expect(stored.get('/speech/dot-numbers-he-IL-v1.mp3')).toBe('bundled');
+  expect(stored.get('/speech/dot-numbers-he-IL-v2.mp3')).toBe('bundled');
   expect(JSON.parse(stored.get('/speech/manifest.json?rev=garden-stories-v1')!).entries)
-    .toEqual(upgrade === 'v33' ? { retired: 'original', ...fresh.entries } : fresh.entries);
+    .toEqual(['v33', 'v34'].includes(upgrade) ? { retired: 'original', ...fresh.entries } : fresh.entries);
   expect(JSON.parse(stored.get('/speech/manifest.json')!).entries)
     .toEqual(upgrade !== 'fresh' ? { retired: 'original', ...fresh.entries } : fresh.entries);
   expect(stored.get('/assets/garden/story-art.svg')).toBe('bundled');
