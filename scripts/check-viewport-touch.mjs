@@ -90,6 +90,12 @@ try {
     for (const game of games) {
       await page.locator(`[data-domain="${game}"] button`).tap();
       await page.waitForURL(`**/#/games/${game}`);
+      if (game === 'connectDots') {
+        await checkSwipes(page, cdp, '.living-dots__surface');
+        await page.locator('.living-dots__rail button').first().tap();
+        await page.waitForURL('**/#/');
+        continue;
+      }
       await page.locator('.game-stage').waitFor();
       await checkSwipes(page, cdp, '.game-top-rail');
       await checkSwipes(page, cdp, await page.locator('.pair-playfield').count() ? '.pair-playfield' : '.game-stage');

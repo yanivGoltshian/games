@@ -1,4 +1,7 @@
-import type { DomainKey } from '../domain/types';
+import { DOMAIN_KEYS } from '../domain/types';
+
+export const GAME_KEYS = [...DOMAIN_KEYS, 'connectDots'] as const;
+export type GameKey = (typeof GAME_KEYS)[number];
 
 export interface GameMeta {
   title: string;
@@ -8,7 +11,7 @@ export interface GameMeta {
   colorToken: string;
 }
 
-export const gameMeta: Record<DomainKey, GameMeta> = {
+export const gameMeta: Record<GameKey, GameMeta> = {
   listening: {
     title: 'שומעים ובוחרים',
     subtitle: 'מקשיבים למילה ולוחצים על התמונה הנכונה',
@@ -56,5 +59,11 @@ export const gameMeta: Record<DomainKey, GameMeta> = {
     subtitle: 'בוחרים פירות אמיתיים ושומעים משפט גדל',
     accentClass: 'accent-word-garden',
     colorToken: 'leaf',
+  },
+  connectDots: {
+    title: 'מחברים נקודות לחיים',
+    subtitle: 'מחברים מספרים לפי הסדר ומגלים איזה ציור מתעורר לחיים',
+    accentClass: 'accent-connect-dots',
+    colorToken: 'aqua',
   },
 };

@@ -38,6 +38,35 @@ describe('connect-the-dots rules', () => {
     }
   });
 
+  it('accepts a deliberate approach in overlapping 48px targets but never a stationary sample or a retreat', () => {
+    const dense = createDotLayout(1, [0, 15, 30, 45, 60].map(x => point(x)), 24);
+    const start = reduceDotTrace(empty, down(0), dense);
+    const still = reduceDotTrace(start, move(0), dense);
+    expect(still.confirmed).toBe(1);
+    const away = reduceDotTrace(still, move(-2), dense);
+    expect(away.confirmed).toBe(1);
+    expect(reduceDotTrace(away, move(15), dense).confirmed).toBe(2);
+  });
+
+  it('breaks a continuous swipe at a new stroke and requires a fresh press on its starting dot', () => {
+    const split = createDotLayout(1, line(5), 24, [0, 2]);
+    const first = reduceDotTrace(reduceDotTrace(empty, down(0), split), move(225), split);
+    expect(first).toMatchObject({ confirmed: 2, pointer: null });
+    expect(reduceDotTrace(first, move(100), split)).toBe(first);
+    expect(reduceDotTrace(first, down(50), split)).toBe(first);
+    const third = reduceDotTrace(first, down(100), split);
+    expect(third.confirmed).toBe(3);
+    expect(reduceDotTrace(third, move(225), split)).toMatchObject({ phase: 'complete', confirmed: 5 });
+  });
+
+  it('applies the same strict order to keyboard and assistive activation', () => {
+    expect(reduceDotTrace(empty, { type: 'activate', number: 2 }, board)).toBe(empty);
+    const touching = reduceDotTrace(empty, down(0), board);
+    expect(reduceDotTrace(touching, { type: 'activate', number: 2 }, board)).toBe(touching);
+    const finished = [1, 2, 3, 4, 5].reduce((state, number) => reduceDotTrace(state, { type: 'activate', number }, board), empty);
+    expect(finished).toMatchObject({ phase: 'complete', confirmed: 5, pointer: null });
+  });
+
   it('does not shortcut an off-axis target on a diagonal swipe to the final dot', () => {
     const path = createDotLayout(1, [point(0), point(60, 85), point(110, 110), point(160, 160), point(210, 210)], 12);
     const start = reduceDotTrace(empty, down(0), path);
@@ -105,5 +134,8 @@ describe('connect-the-dots rules', () => {
     expect(() => createDotLayout(6, line(13), 24)).toThrow(/count/);
     expect(() => createDotLayout(1, line(5), 0)).toThrow(/radius/);
     expect(() => createDotLayout(1, [...line(4), point(Infinity)], 24)).toThrow(/finite/);
+    for (const starts of [[], [1], [0, 3, 2], [0, 5], [0, 2.5]]) {
+      expect(() => createDotLayout(1, line(5), 24, starts)).toThrow(/stroke starts/i);
+    }
   });
 });

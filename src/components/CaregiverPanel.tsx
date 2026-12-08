@@ -181,6 +181,16 @@ export function CaregiverPanel({
               </article>
             );
           })}
+          <article className="domain-progress-item">
+            <header><div className="domain-progress-item__title">
+              <PORTAL_ART.connectDots className="domain-progress-item__icon" />
+              <div><p>{gameMeta.connectDots.title}</p><small>{gameMeta.connectDots.subtitle}</small></div>
+            </div><ProgressStars count={progress.dotStickers.length} /></header>
+            <div className="domain-progress-item__stats">
+              <span>{progress.dotStickers.length} ציורים באוסף</span>
+              <span>{progress.dotStickers.length * (progress.dotStickers.length + 4)} נקודות בציורים שהושלמו</span>
+            </div>
+          </article>
         </div>
       </section>
 

@@ -1,18 +1,17 @@
 import type { CSSProperties } from 'react';
 import { PORTAL_ART } from '../art/portalRegistry';
 import { PuppyMascotArt } from '../art/mascot';
-import { gameMeta } from '../content/games';
+import { GAME_KEYS, gameMeta, type GameKey } from '../content/games';
 import { childGreeting } from '../domain/childName';
-import type { DomainKey, ToddlerSettings } from '../domain/types';
-import { DOMAIN_KEYS } from '../domain/types';
+import type { ToddlerSettings } from '../domain/types';
 
 interface HomeScreenProps {
-  onOpenGame: (domain: DomainKey) => void;
+  onOpenGame: (domain: GameKey) => void;
   settings: Pick<ToddlerSettings, 'childName' | 'languageMode'>;
 }
 
 /**
- * Child home: all seven stable-identity game portals are visible together.
+ * Child home: all stable-identity game portals are visible together.
  * No swipe knowledge, reading, progress dashboard, or caregiver copy is
  * required to discover and launch a game.
  */
@@ -31,7 +30,7 @@ export function HomeScreen({
         <h1>{greeting}</h1>
       </header>
       <ul className="portal-grid">
-        {DOMAIN_KEYS.map((domain, index) => {
+        {GAME_KEYS.map((domain, index) => {
           const meta = gameMeta[domain];
           const PortalArt = PORTAL_ART[domain];
           return (

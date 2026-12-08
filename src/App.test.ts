@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PORTAL_ART } from './art/portalRegistry';
-import { gameMeta } from './content/games';
-import { DOMAIN_KEYS } from './domain/types';
+import { GAME_KEYS, gameMeta } from './content/games';
 import { isRetiredActivityHash, parseHash } from './routes';
 
 const RETIRED_ROUTES = [
@@ -15,8 +14,8 @@ const RETIRED_ROUTES = [
 ] as const;
 
 describe('child navigation', () => {
-  it('exposes eight direct game destinations with art and metadata', () => {
-    expect(DOMAIN_KEYS).toEqual([
+  it('exposes nine direct game destinations with art and metadata', () => {
+    expect(GAME_KEYS).toEqual([
       'listening',
       'counting',
       'sorting',
@@ -25,9 +24,10 @@ describe('child navigation', () => {
       'numberPairs',
       'sillyAlien',
       'wordGarden',
+      'connectDots',
     ]);
-    expect(Object.keys(gameMeta)).toEqual(DOMAIN_KEYS);
-    for (const domain of DOMAIN_KEYS) {
+    expect(Object.keys(gameMeta)).toEqual(GAME_KEYS);
+    for (const domain of GAME_KEYS) {
       expect(gameMeta[domain].title).toBeTruthy();
       expect(PORTAL_ART[domain]).toBeTypeOf('function');
       expect(parseHash(`#/games/${domain}`)).toEqual({ kind: 'game', domain });

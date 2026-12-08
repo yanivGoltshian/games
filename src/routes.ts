@@ -1,10 +1,9 @@
-import type { DomainKey } from './domain/types';
-import { DOMAIN_KEYS } from './domain/types';
+import { GAME_KEYS, type GameKey } from './content/games';
 
 export type Route =
   | { kind: 'home' }
   | { kind: 'caregiver' }
-  | { kind: 'game'; domain: DomainKey };
+  | { kind: 'game'; domain: GameKey };
 
 const RETIRED_GAME_PATH_PATTERN =
   /^\/games\/(?:syllableTrain|word-stretch)(?:$|[/?])/;
@@ -21,8 +20,8 @@ export function parseHash(hash: string): Route {
   }
   const gameMatch = /^\/games\/([^/]+)$/.exec(cleaned);
   if (gameMatch) {
-    const domain = gameMatch[1] as DomainKey;
-    if (DOMAIN_KEYS.includes(domain)) {
+    const domain = GAME_KEYS.find(key => key === gameMatch[1]);
+    if (domain) {
       return { kind: 'game', domain };
     }
   }

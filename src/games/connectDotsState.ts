@@ -15,13 +15,16 @@ export function dotCountForStage(stage: number): number {
 }
 
 /** Points and radius are in the same board-local coordinate system as pointer samples. */
-export function createDotLayout(stage: number, dots: readonly TracePoint[], hitRadius: number) {
+export function createDotLayout(stage: number, dots: readonly TracePoint[], hitRadius: number, starts: readonly number[] = [0]) {
   if (dots.length !== dotCountForStage(stage)) throw new RangeError('Incorrect dot count for this stage.');
   if (!(hitRadius > 0) || !Number.isFinite(hitRadius)) throw new RangeError('Invalid dot hit radius.');
   if (dots.some(({ x, y }) => !Number.isFinite(x) || !Number.isFinite(y))) {
     throw new RangeError('Dot coordinates must be finite.');
   }
-  return { stage, dots, hitRadius } as const;
+  if (starts[0] !== 0 || starts.some((n, i) => !Number.isInteger(n) || n >= dots.length || (i > 0 && n <= starts[i - 1]!))) {
+    throw new RangeError('Stroke starts must be increasing point indices beginning at zero.');
+  }
+  return { stage, dots, hitRadius, starts } as const;
 }
 
 export interface DotTraceState {
@@ -60,6 +63,7 @@ export function recordDotDrawing(
 }
 
 type TraceAction =
+  | { type: 'activate'; number: number }
   | { type: 'down'; pointerId: number; isPrimary: boolean; at: TracePoint }
   | { type: 'move' | 'up'; pointerId: number; at: TracePoint }
   | { type: 'cancel'; pointerId: number }
@@ -95,12 +99,20 @@ export function reduceDotTrace(
   }
   if (state.phase === 'complete') return state;
 
+  if (action.type === 'activate') {
+    if (state.pointer || action.number !== state.confirmed + 1) return state;
+    return { ...state, confirmed: action.number, phase: action.number === layout.dots.length ? 'complete' : 'tracing' };
+  }
   if (action.type === 'down') {
     if (!action.isPrimary || state.pointer) return state;
-    const anchor = layout.dots[Math.max(0, state.confirmed - 1)]!;
+    const newStroke = layout.starts.includes(state.confirmed);
+    const anchor = layout.dots[newStroke ? state.confirmed : Math.max(0, state.confirmed - 1)]!;
     const distance = Math.hypot(action.at.x - anchor.x, action.at.y - anchor.y);
     if (!(distance <= layout.hitRadius)) return state;
-    return { ...state, confirmed: Math.max(1, state.confirmed), pointer: { id: action.pointerId, last: action.at } };
+    const confirmed = state.confirmed + Number(newStroke);
+    const complete = confirmed === layout.dots.length;
+    return { ...state, confirmed, phase: complete ? 'complete' : 'tracing',
+      pointer: complete || layout.starts.includes(confirmed) ? null : { id: action.pointerId, last: action.at } };
   }
 
   if (!state.pointer || action.pointerId !== state.pointer.id) return state;
@@ -109,7 +121,15 @@ export function reduceDotTrace(
   let confirmed = state.confirmed;
   let previousEntry = -1;
   while (confirmed < layout.dots.length) {
-    const entry = circleEntry(state.pointer.last, action.at, layout.dots[confirmed]!, layout.hitRadius);
+    if (layout.starts.includes(confirmed)) break;
+    const next = layout.dots[confirmed]!;
+    const last = layout.dots[confirmed - 1]!;
+    const spacing = Math.hypot(next.x - last.x, next.y - last.y);
+    // On a very dense silhouette the previous dot can be inside the next
+    // tolerance circle. Require a fresh approach into the next dot's own core.
+    const insideNext = Math.hypot(state.pointer.last.x - next.x, state.pointer.last.y - next.y) <= layout.hitRadius;
+    const radius = insideNext && spacing < 2 * layout.hitRadius ? Math.min(layout.hitRadius / 2, spacing / 3) : layout.hitRadius;
+    const entry = circleEntry(state.pointer.last, action.at, next, radius);
     if (entry === undefined || entry <= previousEntry) break;
     previousEntry = entry;
     confirmed++;
@@ -119,6 +139,6 @@ export function reduceDotTrace(
     ...state,
     phase: complete ? 'complete' : 'tracing',
     confirmed,
-    pointer: complete || action.type === 'up' ? null : { id: action.pointerId, last: action.at },
+    pointer: complete || action.type === 'up' || layout.starts.includes(confirmed) ? null : { id: action.pointerId, last: action.at },
   };
 }
