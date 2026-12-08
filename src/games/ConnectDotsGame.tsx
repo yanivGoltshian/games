@@ -148,6 +148,7 @@ function DrawingRound({ stage, paused, volume, reducedMotion, onComplete, onAdva
     const rect = event.currentTarget.getBoundingClientRect();
     const samples = event.nativeEvent.getCoalescedEvents?.() ?? [];
     for (const point of [...samples, event]) {
+      if (current.current.pointer?.id !== event.pointerId) break;
       const before = current.current.confirmed;
       const at = sample(point, rect);
       act({ type: 'move', pointerId: event.pointerId, at });
@@ -221,8 +222,8 @@ function DrawingRound({ stage, paused, volume, reducedMotion, onComplete, onAdva
       </button>
       <div className="living-dots__status" aria-live="polite">
         {complete ? <><b>{drawing.nameHe}</b><span>חיברת {trace.confirmed} נקודות!</span></>
-          : <><b>{!trace.confirmed ? 'מתחילים בנקודה 1' : guide ? `נחפש את ${trace.confirmed + 1}` :
-            layout.starts.includes(trace.confirmed) ? `מתחילים קו חדש ב־${trace.confirmed + 1}` : `נמשיך למספר ${trace.confirmed + 1}`}</b>
+          : <><b>{!trace.confirmed ? 'מתחילים בנקודה 1' : layout.starts.includes(trace.confirmed) ?
+            `מתחילים קו חדש ב־${trace.confirmed + 1}` : guide ? `נחפש את ${trace.confirmed + 1}` : `נמשיך למספר ${trace.confirmed + 1}`}</b>
           {!trace.pointer && trace.confirmed > 0 && next && !layout.starts.includes(trace.confirmed) &&
             <span>ממשיכים מנקודה {trace.confirmed}</span>}</>}
       </div>

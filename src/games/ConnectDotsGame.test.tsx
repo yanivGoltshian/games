@@ -12,7 +12,7 @@ import { ConnectDotsGame } from './ConnectDotsGame';
 // catalog is exercised by dotBoardLayout and the Chrome touch journey.
 vi.mock('../content/dotDrawings', () => ({
   DOT_DRAWINGS: ['fish', 'sailboat'].map((id, stage) => ({
-    id, nameHe: id === 'fish' ? 'דג' : 'סירה', soundId: id, starts: [0], closed: false,
+    id, nameHe: id === 'fish' ? 'דג' : 'סירה', soundId: id, starts: stage ? [0, 2] : [0], closed: false,
     points: Array.from({ length: 5 + 2 * stage }, (_, i) => ({ x: 8 + i * (stage ? 14 : 21), y: 50 })),
   })),
 }));
@@ -37,8 +37,8 @@ describe('drawing round audio and navigation', () => {
     host.remove();
     vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals();
   });
-  const render = () => act(() => root.render(<ConnectDotsGame settings={{ ...createInitialSettings(true), quietMode: false, soundLevel: 0.6 }}
-    stickers={[]} onComplete={complete} onBack={() => {}} />));
+  const render = (stickers: string[] = []) => act(() => root.render(<ConnectDotsGame settings={{ ...createInitialSettings(true), quietMode: false, soundLevel: 0.6 }}
+    stickers={stickers} onComplete={complete} onBack={() => {}} />));
   const swipe = async () => {
     const board = host.querySelector<SVGSVGElement>('.living-dots__board')!;
     board.setPointerCapture = vi.fn();
@@ -83,5 +83,24 @@ describe('drawing round audio and navigation', () => {
     expect(ConnectDotsAudio.prototype.playObject).not.toHaveBeenCalled();
     expect(host.querySelector('[data-stage="2"][data-confirmed="0"]')).not.toBeNull();
     expect(complete).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the fresh-stroke instruction after an out-of-order touch between two strokes', async () => {
+    vi.spyOn(dotRecordedSpeechPlayer, 'play').mockResolvedValue();
+    await render(['fish']);
+    const board = host.querySelector<SVGSVGElement>('.living-dots__board')!;
+    board.setPointerCapture = vi.fn();
+    const press = async (type: string, n: number) => {
+      const circle = board.querySelector(`[data-number="${n}"] .living-dots__hit`)!;
+      const event = new MouseEvent(type, { bubbles: true, clientX: Number(circle.getAttribute('cx')), clientY: Number(circle.getAttribute('cy')) });
+      Object.defineProperties(event, { pointerId: { value: 7 }, isPrimary: { value: true } });
+      await act(async () => { board.dispatchEvent(event); });
+    };
+    await press('pointerdown', 1);
+    await press('pointermove', 2);
+    await press('pointerdown', 5);
+    expect(host.querySelector('.living-dots__status')?.textContent).toContain('מתחילים קו חדש ב־3');
+    await press('pointerdown', 3);
+    expect(host.querySelector('[data-confirmed="3"]')).not.toBeNull();
   });
 });
