@@ -9,6 +9,7 @@ class Buffer {
   readonly pcm: Float32Array;
   constructor(length: number, readonly sampleRate: number) { this.pcm = new Float32Array(length); }
   getChannelData() { return this.pcm; }
+  get duration() { return this.pcm.length / this.sampleRate; }
 }
 
 class Source {
@@ -84,8 +85,8 @@ describe('connect-the-dots audio', () => {
       expect(loop).toBe(false);
       expect(start).toHaveBeenCalledOnce();
       expect(buffer.pcm.length / buffer.sampleRate).toBeLessThan(1.1);
-      expect(peak(buffer.pcm)).toBeGreaterThan(.015);
-      expect(peak(buffer.pcm)).toBeLessThan(.15);
+      expect(peak(buffer.pcm)).toBeGreaterThan(.045);
+      expect(peak(buffer.pcm)).toBeLessThan(.44);
       expect(Math.abs(buffer.pcm[0]!)).toBeLessThan(.0001);
       expect(Math.abs(buffer.pcm.at(-1)!)).toBeLessThan(.0001);
       // Audible rhythm and pitch/noise contour, independent of absolute level.
@@ -122,7 +123,7 @@ describe('connect-the-dots audio', () => {
   it('renders the weather reveal as soft continuous rainfall without a sudden loud impact', () => {
     audio.playObject('weather');
     const rain = latest().buffer;
-    expect(peak(rain.pcm)).toBeLessThan(.065);
+    expect(peak(rain.pcm)).toBeLessThan(.17);
     for (const t of [.1, .3, .5, .7]) {
       expect(crossings(rain, t, t + .1)).toBeGreaterThan(100);
     }
@@ -237,6 +238,17 @@ describe('connect-the-dots audio', () => {
     audio.stop();
     expect(chime.stop).not.toHaveBeenCalled();
     expect(replacement.stop).toHaveBeenCalledOnce();
+  });
+
+  it('schedules the subject after the complete chime and never fires its narration callback on stop', () => {
+    const ended = vi.fn();
+    const delay = audio.playSuccess();
+    const chime = latest();
+    audio.playObject('train', delay, ended);
+    expect(latest().start).toHaveBeenCalledWith(context.currentTime + chime.buffer.duration);
+    audio.stop();
+    expect(latest().onended).toBeNull();
+    expect(ended).not.toHaveBeenCalled();
   });
 
   it('does not queue locked effects and cannot revive stopped music after an unlock or a page hide', () => {

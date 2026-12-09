@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { installMixTap, recordWin } from './dot-win-capture.mjs';
 
 const url = new URL(process.argv[2]);
 assert.equal(url.protocol, 'http:');
@@ -10,11 +11,11 @@ assert(output, 'Provide a directory for screenshots and the journey receipt.');
 await mkdir(output, { recursive: true });
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: 'chrome' });
-const manifest = JSON.parse(await readFile(new URL('../public/speech/dot-counting-v1.manifest.json', import.meta.url), 'utf8'));
+const manifest = JSON.parse(await readFile(new URL('../public/speech/dot-counting-v2.manifest.json', import.meta.url), 'utf8'));
 const units = ['אחת', 'שתיים', 'שלוש', 'ארבע', 'חמש', 'שש', 'שבע', 'שמונה', 'תשע'];
 const countWords = [...units, 'עשר', 'אחת עשרה', 'שתים עשרה', ...units.slice(2).map(u => `${u} עשרה`),
   ...['עשרים', 'שלושים', 'ארבעים', 'חמישים'].flatMap(t => [t, ...units.map(u => `${t} ו${u}`)])];
-const receipt = { chrome: browser.version(), stages: [], captures: [], offlineNumbers: [] };
+const receipt = { chrome: browser.version(), stages: [], captures: [], offlineNumbers: [], wins: [] };
 const context = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
 const page = await context.newPage();
 page.setDefaultTimeout(5000);
@@ -45,7 +46,7 @@ const layout = async () => {
     const labels = [...el.querySelectorAll('.living-dots__dot text')].map(t => t.getBoundingClientRect());
     const overlaps = labels.some((a, i) => labels.slice(i + 1).some(b =>
       a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
-    const active = el.querySelector('[data-next="true"] .living-dots__hit').getBoundingClientRect();
+    const active = el.querySelector(`[data-number="${Number(el.dataset.confirmed) + 1}"] .living-dots__hit`).getBoundingClientRect();
     return { overlaps, labels: labels.length, fits: active.left >= 0 && active.right <= innerWidth && active.top >= 0 &&
       active.bottom <= innerHeight && document.scrollingElement.scrollWidth === innerWidth &&
       document.scrollingElement.scrollHeight === innerHeight };
@@ -74,10 +75,19 @@ async function assertHeard(words) {
   receipt.offlineNumbers.push(...words.filter(word => countWords.includes(word)));
 }
 try {
+  await page.addInitScript(installMixTap);
   await page.addInitScript(() => {
     window.dotEnded = [];
     window.dotTruncated = [];
     window.dotDecodes = [];
+    window.dotCues = [];
+    window.dotOnsets = [];
+    window.dotAccepted = {};
+    new MutationObserver(changes => {
+      for (const { target } of changes) {
+        window.dotAccepted[`${target.dataset.stage}:${target.dataset.confirmed}`] ??= performance.now();
+      }
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-confirmed'] });
     const decode = BaseAudioContext.prototype.decodeAudioData;
     BaseAudioContext.prototype.decodeAudioData = function (...args) {
       const result = decode.apply(this, args);
@@ -88,11 +98,16 @@ try {
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (args.length === 3) {
         const from = this.context.currentTime;
+        const data = this.buffer.getChannelData(0), rate = this.buffer.sampleRate;
+        const offset = Math.round(args[1] * rate);
+        let i = offset;
+        while (i < offset + args[2] * rate && Math.abs(data[i]) < .015) i++;
+        window.dotOnsets.push({ start: from, wall: performance.now(), onset: (i - offset) / rate, clip: args.slice(1) });
         this.addEventListener('ended', () => {
           window.dotEnded.push(args.slice(1));
           if (this.context.currentTime - from < args[2] - .05) window.dotTruncated.push(args.slice(1));
         }, { once: true });
-      }
+      } else if (!this.loop && this.buffer) window.dotCues.push({ start: args[0], duration: this.buffer.duration });
       return start.apply(this, args);
     };
   });
@@ -118,6 +133,11 @@ try {
     const id = await stage.getAttribute('data-drawing');
     let touching = false;
     let minLabels = count;
+    let endMovie;
+    const hints = page.getByRole('button', { name: 'רמזים למספר הבא' });
+    const sound = page.locator('.living-dots__rail button[data-muted]');
+    if (id === 'train') await page.setViewportSize({ width: 768, height: 1024 });
+    if (id === 'duck' || id === 'train') await sound.tap(); // Return from mute to normal volume.
     if ([1, 3, 11, 28].includes(s)) await snapshot(`${id}-board`);
     if (s === 1) {
       await finger('touchStart', [await dot(3)]);
@@ -131,11 +151,21 @@ try {
       assert.equal(await stage.getAttribute('data-confirmed'), '1', 'A second finger must not trace for the primary finger.');
     }
     if (s === 2) await mute();
+    const silentBaseline = s === 2 && await page.evaluate(() => [window.dotOnsets.length, window.dotCues.length]);
+    if (s === 3) {
+      await hints.tap();
+      assert.equal(await hints.getAttribute('aria-pressed'), 'false');
+      await snapshot('duck-without-hints');
+    }
+    if (id === 'train') await snapshot('train-tablet-without-hints');
     if (s === 28) {
-      await page.locator('.living-dots__rail button').last().tap();
+      if (await sound.getAttribute('data-muted') === 'true') await sound.tap();
       await page.evaluate(() => { window.dotEnded = []; window.dotTruncated = []; });
     }
     for (let n = 1; n <= count; n++) {
+      if (s === 1 && n > 1) await page.waitForFunction(k => window.dotEnded.length >= k, n - 1);
+      if (['duck', 'train'].includes(id) && n === count - 5) endMovie = await recordWin(page, output, id);
+      if (endMovie) await page.waitForTimeout(170); // Preserve several visible strokes in the sample.
       if (n === 5 && s === 11) {
         await finger('touchEnd');
         await page.setViewportSize({ width: 568, height: 320 });
@@ -146,6 +176,11 @@ try {
       }
       minLabels = Math.min(minLabels, await layout());
       const needsPress = await stage.locator('.living-dots__status').innerText();
+      if (s >= 3) {
+        assert(!/\d/.test(needsPress), 'The independent footer must not give away the answer.');
+        assert.equal(await stage.locator('[data-next="true"]').count(), 0);
+        if (s === 28 && n < count) assert(await stage.locator('[role="button"][aria-disabled="false"]').count() >= 2);
+      }
       if (touching && needsPress.includes('קו חדש')) { await finger('touchEnd'); touching = false; }
       if (!touching) {
         if (n !== 1 && !needsPress.includes('קו חדש')) await finger('touchStart', [await dot(n - 1)]);
@@ -162,26 +197,48 @@ try {
     }
     if (touching) await finger('touchEnd');
     assert.equal(await stage.getAttribute('data-phase'), 'complete');
+    if (silentBaseline) assert.deepEqual(await page.evaluate(() => [window.dotOnsets.length, window.dotCues.length]), silentBaseline);
     const profile = await saved();
     assert.equal(profile.totalStars, s);
     assert.equal(profile.dotStickers.at(-1), id);
-    if ([1, 3, 11, 28].includes(s)) {
+    if ([1, 3, 11, 28].includes(s) || id === 'train') {
       await page.waitForFunction(() => getComputedStyle(document.querySelector('.living-dots__finished-ink')).opacity === '0');
       await snapshot(`${id}-awake`);
     }
-    if (s === 1 || s === 28) await assertHeard([...countWords.slice(0, count - 1), 'עוד נקודה אחת!',
-      countWords[count - 1], s === 1 ? 'כל הכבוד!' : 'מצוין!']);
+    if (s === 1) {
+      await assertHeard(countWords.slice(0, count));
+      receipt.slowOnsets = await page.evaluate(() => window.dotOnsets.map(c => c.onset));
+      assert(Math.max(...receipt.slowOnsets) < .20, 'Recorded voice should begin without the old padded lead-in.');
+      receipt.slowTouchToVoiceMs = await page.evaluate(() => window.dotOnsets.map((c,i) =>
+        Math.round(c.wall + c.onset * 1000 - window.dotAccepted[`1:${i + 1}`])));
+      assert(receipt.slowTouchToVoiceMs.slice(0, -1).every(ms => ms >= 0 && ms < 300));
+    }
+    if (endMovie) {
+      await page.waitForTimeout(2050);
+      receipt.wins.push(await endMovie());
+    }
     if (s === 28) {
+      const final = manifest.entries[`he-IL\0${countWords[count - 1]}`];
+      await page.waitForFunction(clip => window.dotEnded.some(([a,b]) => a === clip.offset && b === clip.duration), final);
+      const played = await page.evaluate(() => window.dotEnded);
+      const numbers = played.map(([a,b]) => countWords.findIndex(w => {
+        const clip = manifest.entries[`he-IL\0${w}`];
+        return clip?.offset === a && clip.duration === b;
+      }) + 1);
+      assert(numbers.length < count / 2 && numbers.at(-1) === count);
+      assert(numbers.every((n,i) => n > (numbers[i - 1] ?? 0)), 'Fast speech must advance, not replay stale words.');
+      receipt.fastNumbers = numbers;
       receipt.decodedDurations = await page.evaluate(() => window.dotDecodes);
       assert(receipt.decodedDurations.length >= 4 && Math.max(...receipt.decodedDurations) < 60.1,
         `Unexpected decoded audio duration: ${receipt.decodedDurations}`);
     }
     receipt.stages.push({ stage: s, id, dots: count, minVisibleLabels: minLabels, ...page.viewportSize() });
-    console.log(`Stage ${s}: ${id}, ${count} ordered dots${s === 1 || s === 28 ? ', all offline number clips finished' : ''}.`);
+    console.log(`Stage ${s}: ${id}, ${count} ordered dots.`);
     if (s !== 1 && s !== 28) await stage.locator('.living-dots__next').tap();
     if (s === 3) {
       await page.reload();
       await page.locator('.living-dots__round[data-stage="4"]').waitFor();
+      assert.equal(await hints.getAttribute('aria-pressed'), 'false', 'Preference survives offline reload.');
       await mute();
     }
   }
@@ -202,7 +259,7 @@ try {
   await snapshot('desktop-fish');
   assert.deepEqual(failures, []);
   await writeFile(join(output, 'journey.json'), JSON.stringify(receipt, null, 2));
-  console.log(`Chrome ${receipt.chrome}: 28/28 offline touch stages; 896 ordered targets; 28 unique stickers; ${receipt.captures.length} screenshots; ${receipt.offlineNumbers.length} decoded number clips observed through end.`);
+  console.log(`Chrome ${receipt.chrome}: 28/28 offline touch stages; 896 ordered targets; 28 unique stickers; deliberate speech, coalesced fast speech and two in-game win recordings.`);
 } finally {
   await browser.close();
 }

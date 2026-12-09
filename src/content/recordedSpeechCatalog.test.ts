@@ -66,7 +66,7 @@ describe('recorded speech asset coverage', () => {
   it('pre-caches the revised manifest and every referenced speech pack for installed offline use', () => {
     const serviceWorker = readFileSync(resolve('public/sw.js'), 'utf8');
 
-    expect(serviceWorker).toContain("sean-learning-adventure-v37");
+    expect(serviceWorker).toContain("sean-learning-adventure-v38");
     expect(serviceWorker).toContain("'/speech/manifest.json'");
     const appShell = serviceWorker.match(/const APP_SHELL = \[(.*?)\];/s)?.[1] ?? '';
     expect(appShell).toContain("'/speech/manifest.json?rev=dot-numbers-v3'");

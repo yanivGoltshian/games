@@ -51,6 +51,25 @@ const flush = async () => {
 };
 
 describe('recorded iPad speech', () => {
+  it('does not start a superseded number when a cold sprite finally arrives', async () => {
+    const { context, sources, decodeAudioData } = createContext();
+    const clip = { src: '/sprite.wav', offset: 1, duration: .6 };
+    const manifest = { version: 2, entries: { 'he-IL\u0000אחת': clip, 'he-IL\u0000שלוש': clip } };
+    const player = new RecordedSpeechPlayer(() => context, undefined, async path =>
+      path === manifestUrl ? Response.json(manifest) : new Response(new Uint8Array([0])));
+    let current = true;
+    const onStart = vi.fn();
+    const first = player.play({ text: 'אחת', locale: 'he-IL', volume: .4, onStart, shouldStart: () => current });
+    current = false;
+    await first;
+    expect(sources).toHaveLength(0);
+    expect(onStart).not.toHaveBeenCalled();
+    const latest = player.play({ text: 'שלוש', locale: 'he-IL', volume: .4, onStart });
+    await vi.waitFor(() => expect(onStart).toHaveBeenCalledOnce());
+    expect(decodeAudioData).toHaveBeenCalledOnce();
+    player.cancel();
+    await latest;
+  });
   it('plays the first dot, a late number and encouragement without loading the global Hebrew sprite', async () => {
     const { context, sources } = createContext();
     const getContext = vi.spyOn(soundService, 'getContext').mockReturnValue(context);
@@ -68,7 +87,7 @@ describe('recorded iPad speech', () => {
         await playback;
       }
       expect(fetched).toEqual([
-        '/speech/dot-counting-v1.manifest.json',
+        '/speech/dot-counting-v2.manifest.json',
         '/speech/dot-counting-he-IL-v1.wav',
         '/speech/dot-numbers-he-IL-v3.mp3',
         '/speech/dot-numbers-he-IL-v1.mp3',

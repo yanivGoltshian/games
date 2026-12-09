@@ -141,6 +141,7 @@ export default function App() {
     );
   } else if (route.kind === 'game' && route.domain === 'connectDots') {
     content = <ConnectDotsGame settings={progress.settings} stickers={progress.dotStickers}
+      onHintsChange={dotHints => updateSettings({ dotHints })}
       onBack={() => navigate('/')}
       onComplete={(trace, drawingId) => setProgress(current => recordDotDrawing(current, trace, drawingId))} />;
   } else if (route.kind === 'game' && route.domain !== 'connectDots') {
