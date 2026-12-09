@@ -16,9 +16,10 @@ type Props = {
   stickers: readonly string[];
   onComplete: (trace: DotTraceState, id: string) => void;
   onBack: () => void;
+  onHintsChange: (enabled: boolean) => void;
 };
 type Drawing = (typeof DOT_DRAWINGS)[number];
-const revealMs = 2600;
+const revealMs = 4200;
 
 function Sticker({ drawing }: { drawing: Drawing }) {
   return <svg viewBox="0 0 640 420" aria-hidden="true">
@@ -26,11 +27,12 @@ function Sticker({ drawing }: { drawing: Drawing }) {
   </svg>;
 }
 
-export function ConnectDotsGame({ settings, stickers, onComplete, onBack }: Props) {
+export function ConnectDotsGame({ settings, stickers, onComplete, onBack, onHintsChange }: Props) {
   const [visit, setVisit] = useState(() => ({ stage: Math.min(stickers.length + 1, DOT_DRAWINGS.length), key: 0, replay: false }));
   const [album, setAlbum] = useState(stickers.length >= DOT_DRAWINGS.length);
   const [gain, setGain] = useState(1);
   const volume = settings.quietMode ? 0 : settings.soundLevel * gain;
+  const guided = settings.dotHints !== false;
   const open = (stage: number, replay: boolean) => {
     setVisit(previous => ({ stage, key: previous.key + 1, replay }));
     setAlbum(false);
@@ -44,14 +46,22 @@ export function ConnectDotsGame({ settings, stickers, onComplete, onBack }: Prop
     <header className="living-dots__rail">
       <button type="button" className="living-dots__round-button" onClick={onBack} aria-label="חזרה לבית"><HomeIconArt /></button>
       <h1>{album ? 'אוסף הציורים שלי' : `שלב ${visit.stage}`}</h1>
+      <div className="living-dots__tools">
+      {!album && <button type="button" className="living-dots__round-button" aria-label="רמזים למספר הבא"
+        aria-pressed={guided} title={guided ? 'כיבוי רמזים' : 'הפעלת רמזים'} onClick={() => onHintsChange(!guided)}>
+        <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="M12 22c0-4-4-5-4-10a8 8 0 0 1 16 0c0 5-4 6-4 10z" fill={guided ? '#ffe09c' : 'none'} />
+          <path d="M13 25h6m-5 3h4" />{!guided && <path d="m4 28 24-24" />}
+        </svg>
+      </button>}
       <button type="button" className="living-dots__round-button" data-muted={!volume}
         disabled={settings.quietMode || settings.soundLevel === 0}
         aria-label={!volume ? 'הפעלת הצליל' : gain === 1 ? 'הנמכת הצליל' : 'השתקה'}
         onClick={() => setGain(value => value === 1 ? 0.4 : value ? 0 : 1)}>
         <SpeakerIconArt />{!volume && <i aria-hidden="true" />}
-      </button>
+      </button></div>
     </header>
-    <DrawingRound key={visit.key} stage={visit.stage} paused={album} volume={volume}
+    <DrawingRound key={visit.key} stage={visit.stage} paused={album} volume={volume} guided={guided}
       reducedMotion={settings.reducedMotion} onComplete={onComplete} onAdvance={advance}
       onRestart={() => open(visit.stage, visit.replay)} onAlbum={() => setAlbum(true)}
       collected={stickers.length} nextIsAlbum={visit.replay || visit.stage === DOT_DRAWINGS.length} />
@@ -68,8 +78,8 @@ export function ConnectDotsGame({ settings, stickers, onComplete, onBack }: Prop
   </main>;
 }
 
-function DrawingRound({ stage, paused, volume, reducedMotion, onComplete, onAdvance, onRestart, onAlbum, collected, nextIsAlbum }: {
-  stage: number; paused: boolean; volume: number; reducedMotion: boolean; collected: number; nextIsAlbum: boolean;
+function DrawingRound({ stage, paused, volume, guided, reducedMotion, onComplete, onAdvance, onRestart, onAlbum, collected, nextIsAlbum }: {
+  stage: number; paused: boolean; volume: number; guided: boolean; reducedMotion: boolean; collected: number; nextIsAlbum: boolean;
   onComplete: Props['onComplete']; onAdvance: () => void; onRestart: () => void; onAlbum: () => void;
 }) {
   const drawing = DOT_DRAWINGS[stage - 1]!;
@@ -80,8 +90,8 @@ function DrawingRound({ stage, paused, volume, reducedMotion, onComplete, onAdva
   const board = useMemo(() => placeDotBoard(stage, drawing.points, drawing.starts, Math.max(1, size.width), Math.max(1, size.height)),
     [stage, drawing, size.width, size.height]);
   const { layout, anchors } = board;
-  const labels = useMemo(() => visibleDotLabels(layout.dots, trace.confirmed), [layout, trace.confirmed]);
-  const audio = useDotAudio(volume);
+  const labels = useMemo(() => visibleDotLabels(layout.dots, trace.confirmed, guided), [layout, trace.confirmed, guided]);
+  const audio = useDotAudio(volume, guided);
   const cancelAudio = audio.cancel;
   const lifecycle = useAppLifecycle();
   const active = !paused && lifecycle === 'foreground';
@@ -104,16 +114,15 @@ function DrawingRound({ stage, paused, volume, reducedMotion, onComplete, onAdva
     const after = reduceDotTrace(before, action, layout);
     if (before === after) return;
     commit(after);
-    if (after.confirmed > before.confirmed) {
+    if (after.phase === 'complete' && before.phase !== 'complete') {
+      audio.celebrate(drawing.soundId, { text: getDotNumberSpeech(after.confirmed).he,
+        after: { text: (stage % 2 ? DOT_ENCOURAGEMENT.praise : DOT_ENCOURAGEMENT.excellent).he, deadline: performance.now() + revealMs } });
+      onComplete(after, drawing.id);
+    } else if (after.confirmed > before.confirmed) {
       setGuide(false);
       audio.start();
-      for (let n = before.confirmed + 1; n <= after.confirmed; n++) audio.say(getDotNumberSpeech(n).he);
-      if (after.confirmed === layout.dots.length - 1) audio.say(DOT_ENCOURAGEMENT.oneLeft.he);
-    }
-    if (after.phase === 'complete' && before.phase !== 'complete') {
-      onComplete(after, drawing.id);
-      audio.celebrate(drawing.soundId);
-      audio.say(stage % 2 ? DOT_ENCOURAGEMENT.praise.he : DOT_ENCOURAGEMENT.excellent.he);
+      void audio.say({ text: getDotNumberSpeech(after.confirmed).he,
+        ...(guided && after.confirmed === layout.dots.length - 1 ? { after: { text: DOT_ENCOURAGEMENT.oneLeft.he, hint: true } } : {}) });
     }
   };
   const advance = () => {
@@ -124,21 +133,19 @@ function DrawingRound({ stage, paused, volume, reducedMotion, onComplete, onAdva
     audio.cancel();
     onAdvance();
   };
-  const latest = useRef({ advance, drained: audio.drained });
-  useLayoutEffect(() => { latest.current = { advance, drained: audio.drained }; });
+  const latest = useRef({ advance, remainingWordMs: audio.remainingWordMs });
+  useLayoutEffect(() => { latest.current = { advance, remainingWordMs: audio.remainingWordMs }; });
   useEffect(() => {
     if (!complete || !active) return;
-    let cancelled = false;
     let departureTimer: ReturnType<typeof setTimeout>;
     const timer = setTimeout(() => {
-      void latest.current.drained().then(() => {
-        if (cancelled) return;
-        if (reducedMotion) { latest.current.advance(); return; }
-        setDeparting(true);
-        departureTimer = setTimeout(() => latest.current.advance(), 750);
-      });
-    }, reducedMotion ? 2200 : revealMs);
-    return () => { cancelled = true; clearTimeout(timer); clearTimeout(departureTimer); setDeparting(false); };
+      if (!reducedMotion) setDeparting(true);
+      // Only a word already admitted to the audio clock may finish. Never
+      // wait for a fetch, pending narration, or a suspended audio device.
+      departureTimer = setTimeout(() => latest.current.advance(),
+        Math.max(reducedMotion ? 0 : 750, Math.min(1800, latest.current.remainingWordMs())));
+    }, revealMs);
+    return () => { clearTimeout(timer); clearTimeout(departureTimer); setDeparting(false); };
   }, [active, complete, reducedMotion]);
 
   const sample = (event: { clientX: number; clientY: number }, rect: DOMRect) =>
@@ -160,12 +167,18 @@ function DrawingRound({ stage, paused, volume, reducedMotion, onComplete, onAdva
   const ink = anchors.slice(0, trace.confirmed).map((p, i) => `${layout.starts.includes(i) ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
   const activateNumber = (number: number) => {
     act({ type: 'activate', number });
-    requestAnimationFrame(() => area.current?.parentElement?.querySelector<SVGElement | HTMLButtonElement>('[data-next="true"], .living-dots__next')?.focus());
+    if (current.current.confirmed !== number) return;
+    requestAnimationFrame(() => {
+      const round = area.current?.parentElement;
+      const target = round?.querySelector<SVGElement | HTMLButtonElement>('.living-dots__next, [data-next="true"]');
+      if (target) target.focus();
+      else if (!round?.contains(document.activeElement)) area.current?.focus();
+    });
   };
   const last = anchors[trace.confirmed - 1];
   return <section className="living-dots__round" hidden={paused} data-stage={stage} data-drawing={drawing.id}
     data-confirmed={trace.confirmed} data-phase={trace.phase} aria-label={`ציור ${stage}`}>
-    <div ref={area} className="living-dots__surface">
+    <div ref={area} className="living-dots__surface" tabIndex={-1}>
       <svg className="living-dots__board" width="100%" height="100%" aria-label="לוח חיבור הנקודות"
         onPointerDown={event => {
           if (event.button !== 0 || !event.isPrimary || complete) return;
@@ -193,9 +206,10 @@ function DrawingRound({ stage, paused, volume, reducedMotion, onComplete, onAdva
           const isResume = !trace.pointer && index === trace.confirmed - 1 && !layout.starts.includes(trace.confirmed);
           if (!labels.has(index)) return <circle key={index} cx={anchor.x} cy={anchor.y} r="3.5"
             fill={index < trace.confirmed ? '#0c6375' : '#659994'} aria-hidden="true" />;
-          return <g key={index} className="living-dots__dot" data-number={index + 1} data-next={isNext}
-            data-done={index < trace.confirmed} data-resume={isResume} role="button" tabIndex={isNext ? 0 : -1}
-            aria-label={`נקודה ${index + 1}`} aria-disabled={!isNext}
+          const selectable = guided ? isNext : index >= trace.confirmed;
+          return <g key={index} className="living-dots__dot" data-number={index + 1} data-next={guided && isNext}
+            data-done={index < trace.confirmed} data-resume={isResume} role="button" tabIndex={selectable ? 0 : -1}
+            aria-label={`נקודה ${index + 1}`} aria-disabled={!selectable}
             onClick={event => {
               if (event.detail === 0 && isNext) activateNumber(index + 1);
             }}
@@ -208,13 +222,13 @@ function DrawingRound({ stage, paused, volume, reducedMotion, onComplete, onAdva
             {Math.hypot(anchor.x - point.x, anchor.y - point.y) > 5 &&
               <path d={`M${anchor.x},${anchor.y}L${point.x},${point.y}`} stroke="#6b9692" strokeWidth="2" />}
             <circle className="living-dots__hit" cx={point.x} cy={point.y} r={layout.hitRadius} fill="transparent" />
-            {(isNext || isResume) && <circle className="living-dots__halo" cx={point.x} cy={point.y} r="23" />}
+            {(guided && isNext || isResume) && <circle className="living-dots__halo" cx={point.x} cy={point.y} r="23" />}
             <circle className="living-dots__badge" cx={point.x} cy={point.y} r={stage <= 3 ? 19 : 17} />
             <text x={point.x} y={point.y} dominantBaseline="central" textAnchor="middle">{index + 1}</text>
           </g>;
         })}
       </svg>
-      {complete && <span className="living-dots__medal" aria-label="כוכב לציור שהושלם"><StarIconArt /></span>}
+      {complete && <div className="living-dots__victory" role="status"><StarIconArt /><strong>כל הכבוד!</strong><StarIconArt /></div>}
     </div>
     <footer className="living-dots__footer">
       <button type="button" className="living-dots__small" onClick={onAlbum} aria-label={`אוסף המדבקות, ${collected} ציורים`}>
@@ -222,6 +236,7 @@ function DrawingRound({ stage, paused, volume, reducedMotion, onComplete, onAdva
       </button>
       <div className="living-dots__status" aria-live="polite">
         {complete ? <><b>{drawing.nameHe}</b><span>חיברת {trace.confirmed} נקודות!</span></>
+          : !guided ? <b>{layout.starts.includes(trace.confirmed) && trace.confirmed > 0 ? 'קו חדש' : 'מחברים לפי הסדר'}</b>
           : <><b>{!trace.confirmed ? 'מתחילים בנקודה 1' : layout.starts.includes(trace.confirmed) ?
             `מתחילים קו חדש ב־${trace.confirmed + 1}` : guide ? `נחפש את ${trace.confirmed + 1}` : `נמשיך למספר ${trace.confirmed + 1}`}</b>
           {!trace.pointer && trace.confirmed > 0 && next && !layout.starts.includes(trace.confirmed) &&

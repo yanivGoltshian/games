@@ -4,7 +4,7 @@ import { getSharedAudioContext } from './sound';
 import { speechService } from './speech';
 
 type Settings = Pick<ToddlerSettings, 'quietMode' | 'soundLevel'>;
-type Colour = 'sine' | 'wood' | 'reed' | 'air';
+type Colour = 'sine' | 'wood' | 'reed' | 'bill' | 'air';
 type Layer = ReturnType<typeof layer>;
 
 function layer(at: number, length: number, from: number, to: number, peak: number, colour: Colour = 'sine', flutter = 0) {
@@ -21,8 +21,8 @@ const objects = {
     layer(.49, .29, 470, 160, .095, 'air'), layer(.51, .12, 285, 198, .024),
   ],
   duck: [
-    layer(0, .16, 510, 304, .078, 'reed', 44), layer(.01, .11, 1550, 650, .045, 'air'),
-    layer(.24, .20, 473, 270, .065, 'reed', 39), layer(.25, .14, 1220, 530, .037, 'air'),
+    layer(0, .16, 310, 165, .16, 'bill', 31), layer(.01, .11, 1550, 650, .05, 'air'),
+    layer(.24, .22, 288, 145, .15, 'bill', 28), layer(.25, .15, 1220, 530, .05, 'air'),
   ],
   teddy: [
     layer(0, .33, 166, 101, .082, 'reed', 23), layer(0, .29, 680, 330, .045, 'air'),
@@ -53,8 +53,13 @@ const objects = {
     layer(.05, .50, 1650, 740, .043, 'air'),
   ],
   train: [
-    layer(0, .31, 610, 660, .053), layer(.04, .27, 773, 830, .035),
-    ...[.31, .42, .58, .69].map(at => layer(at, .078, 172, 109, .073, 'wood')),
+    ...[0, .22].flatMap((at, i) => [
+      layer(at, i ? .38 : .17, 605, 680, .07), layer(at + .012, i ? .36 : .15, 778, 840, .053),
+      layer(at, i ? .38 : .17, 2300, 1400, .045, 'air'),
+    ]),
+    ...[.55, .68, .80, .91].flatMap(at => [
+      layer(at, .10, 178, 92, .10, 'wood'), layer(at, .09, 2100, 420, .09, 'air'),
+    ]),
   ],
   spaceship: [
     layer(0, .91, 220, 2800, .104, 'air'), layer(.02, .87, 100, 640, .055, 'wood'),
@@ -112,10 +117,13 @@ function renderCue(context: AudioContext, cue: Cue): AudioBuffer {
         sample = Math.sin(phase);
         if (colour === 'wood') sample = .78 * sample + .22 * Math.sin(phase * 2);
         if (colour === 'reed') sample = .56 * sample + .28 * Math.sin(phase * 2) + .16 * Math.sin(phase * 3);
+        // A duck's call is voiced and nasal, rather than a pair of pure glides.
+        if (colour === 'bill') sample = .42 * sample + .18 * Math.sin(2 * phase)
+          + .28 * Math.sin(4 * phase) + .17 * Math.sin(5 * phase) + .10 * Math.sin(8 * phase);
       }
       const envelope = Math.sin(Math.PI * progress) ** 2;
       const pulse = flutter ? .72 + .28 * Math.cos(TAU * flutter * i / SAMPLE_RATE) : 1;
-      samples[offset + i] = samples[offset + i]! + sample * peak * envelope * pulse;
+      samples[offset + i] = samples[offset + i]! + sample * peak * envelope * pulse * (cue === 'music' ? 1 : 2.8);
     }
   }
   return buffer;
@@ -170,15 +178,15 @@ export class ConnectDotsAudio {
     else this.clearTracks();
   };
 
-  private play(channel: Channel, cue: Cue): void {
-    if (this.disposed || !this.foreground || !this.volume) return;
+  private play(channel: Channel, cue: Cue, delay = 0, onEnded?: () => void): number {
+    if (this.disposed || !this.foreground || !this.volume) return 0;
     const context = this.context ?? getSharedAudioContext();
-    if (!context) return;
+    if (!context) return 0;
     if (!this.context) {
       this.context = context;
       context.addEventListener('statechange', this.onContextState);
     }
-    if (context.state !== 'running') return;
+    if (context.state !== 'running') return 0;
     if (!this.mix) {
       this.mix = context.createGain();
       this.mix.gain.value = this.targetGain;
@@ -194,9 +202,11 @@ export class ConnectDotsAudio {
     source.onended = () => {
       if (this.tracks.get(channel) === source) this.tracks.delete(channel);
       source.disconnect();
+      onEnded?.();
     };
     this.tracks.set(channel, source);
-    source.start();
+    source.start(context.currentTime + delay);
+    return buffer.duration;
   }
 
   private stopTrack(channel: Channel): void {
@@ -234,8 +244,8 @@ export class ConnectDotsAudio {
     this.stopTrack('music');
   }
 
-  playObject(object: DotSoundObject): void { this.play('object', object); }
-  playSuccess(): void { this.play('success', 'success'); }
+  playObject(object: DotSoundObject, delay = 0, onEnded?: () => void): void { this.play('object', object, delay, onEnded); }
+  playSuccess(): number { return this.play('success', 'success'); }
 
   // Direct offline sprite playback doesn't publish SpeechService status.
   async withNarration<T>(play: () => Promise<T>): Promise<T> {

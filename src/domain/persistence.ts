@@ -86,6 +86,7 @@ function sanitizeSettings(input: unknown, prefersReducedMotion: boolean): Toddle
     soundLevel,
     reducedMotion,
     quietMode,
+    ...(input.dotHints === false ? { dotHints: false } : {}),
     ...(typeof input.gardenAvatarPhotoId === 'string' && input.gardenAvatarPhotoId.length > 0 && input.gardenAvatarPhotoId.length <= 120
       ? { gardenAvatarPhotoId: input.gardenAvatarPhotoId } : {}),
   };

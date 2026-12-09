@@ -28,6 +28,7 @@ export interface ToddlerSettings {
   soundLevel: number;
   reducedMotion: boolean;
   quietMode: boolean;
+  dotHints?: boolean;
   gardenAvatarPhotoId?: string | null;
 }
 

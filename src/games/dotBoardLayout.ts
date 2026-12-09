@@ -16,8 +16,10 @@ export function placeDotBoard(stage: number, points: readonly TracePoint[], star
   // distant-in-sequence badges can share space, but never at the same time.
   for (let pass = 0; pass < 100; pass++) {
     let largest = 0;
-    for (let i = 1; i < dots.length; i++) {
-      const a = dots[i - 1]!, b = dots[i]!;
+    // Reserve room for the resume point, target and at least one future
+    // choice together, including on the small loops of advanced drawings.
+    for (let i = 1; i < dots.length; i++) for (let gap = 1; gap <= Math.min(i, 2); gap++) {
+      const a = dots[i - gap]!, b = dots[i]!;
       const dx = b.x - a.x, dy = b.y - a.y;
       const distance = Math.hypot(dx, dy);
       const overlap = CLEARANCE - distance;
@@ -33,10 +35,12 @@ export function placeDotBoard(stage: number, points: readonly TracePoint[], star
   return { x, y, artWidth, artHeight, anchors, layout: createDotLayout(stage, dots, RADIUS, starts) };
 }
 
-export function visibleDotLabels(dots: readonly TracePoint[], next: number): Set<number> {
+export function visibleDotLabels(dots: readonly TracePoint[], next: number, guided = true): Set<number> {
   const visible = new Set<number>();
   const crowded = dots.some((a, i) => dots.slice(i + 1).some(b => Math.hypot(a.x - b.x, a.y - b.y) < RADIUS * 2));
   const order = crowded ? [next, next - 1, next + 1, next + 2, next + 3] : dots.map((_, i) => i);
+  // Fill free spaces with other playable numbers, not just the guided window.
+  if (crowded && !guided) order.push(...dots.map((_, i) => (next + i) % dots.length));
   for (const index of order) {
     const dot = dots[index];
     if (dot && [...visible].every(other => Math.hypot(dot.x - dots[other]!.x, dot.y - dots[other]!.y) >= RADIUS * 2)) {

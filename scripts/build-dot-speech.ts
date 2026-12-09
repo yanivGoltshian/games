@@ -6,7 +6,7 @@ import type { RecordedSpeechManifest } from '../src/services/recordedSpeech.js';
 const sampleRate = 24_000;
 const legacy = '/speech/he-IL.mp3';
 const compact = '/speech/dot-counting-he-IL-v1.wav';
-const index = 'public/speech/dot-counting-v1.manifest.json';
+const index = 'public/speech/dot-counting-v2.manifest.json';
 const grouped = /^\/speech\/dot-numbers-he-IL-v[1-9]\d*\.mp3$/;
 const write = process.argv.includes('--write');
 
@@ -54,13 +54,26 @@ const stream = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0',
 if (stream !== 'pcm_s16le,24000,1' || !pcm.equals(decode(compact))) {
   throw new Error('Compact WAV must contain the exact ten original 24 kHz mono PCM excerpts in order.');
 }
+// Skip only the quiet outer padding, leaving breath/consonant margins on
+// either side. The shipped recordings, internal pauses and speed never change.
+for (const src of new Set(Object.values(manifest.entries).map(clip => clip.src))) {
+  const samples = src === compact ? pcm : decode(src);
+  if (samples.length > 60 * sampleRate * 2) throw new Error(`Oversized dot sprite: ${src}`);
+  for (const clip of Object.values(manifest.entries).filter(c => c.src === src)) {
+    const first = Math.round(clip.offset * sampleRate);
+    const end = Math.min(samples.length / 2, Math.round((clip.offset + clip.duration) * sampleRate));
+    let a = first, b = end;
+    while (a < b && Math.abs(samples.readInt16LE(2 * a)) < 24) a++;
+    while (b > a && Math.abs(samples.readInt16LE(2 * (b - 1))) < 24) b--;
+    if (b === a) throw new Error(`Silent dot clip: ${src} at ${clip.offset}`);
+    a = Math.max(first, a - .035 * sampleRate);
+    b = Math.min(end, b + .050 * sampleRate);
+    clip.offset = a / sampleRate;
+    clip.duration = (b - a) / sampleRate;
+  }
+}
 const json = `${JSON.stringify(manifest, null, 2)}\n`;
 if (write && !existsSync(index)) writeFileSync(index, json, { flag: 'wx' });
 if (readFileSync(index, 'utf8') !== json) throw new Error('Dot speech index differs; publish a new version.');
-for (const src of new Set(Object.values(manifest.entries).map(clip => clip.src))) {
-  if (src !== compact && decode(src).length > 60 * sampleRate * 2) {
-    throw new Error(`Dot narration exceeds its 60-second mono decode budget: ${src}`);
-  }
-}
 console.log(`Verified ${lines.length} dot speech keys; first ten match ${frames} original PCM frames `
   + `(${(frames / sampleRate).toFixed(6)}s); all dot buffers fit the 60-second mono budget.`);
