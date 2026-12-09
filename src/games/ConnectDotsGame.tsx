@@ -3,7 +3,7 @@ import { HomeIconArt, RestartIconArt, SpeakerIconArt, StarIconArt } from '../art
 import { DotDrawingArt } from '../art/DotDrawingArt';
 import { useMeasuredSize } from '../components/useMeasuredSize';
 import { DOT_DRAWINGS } from '../content/dotDrawings';
-import { getDotNumberSpeech } from '../content/dotSpeech';
+import { DOT_ENCOURAGEMENT, getDotNumberSpeech } from '../content/dotSpeech';
 import type { ToddlerSettings } from '../domain/types';
 import { useAppLifecycle } from '../platform/useAppLifecycle';
 import { createDotTraceState, reduceDotTrace, type DotTraceState } from './connectDotsState';
@@ -19,7 +19,7 @@ type Props = {
   onHintsChange: (enabled: boolean) => void;
 };
 type Drawing = (typeof DOT_DRAWINGS)[number];
-const revealMs = 3400;
+const revealMs = 4200;
 
 function Sticker({ drawing }: { drawing: Drawing }) {
   return <svg viewBox="0 0 640 420" aria-hidden="true">
@@ -91,7 +91,7 @@ function DrawingRound({ stage, paused, volume, guided, reducedMotion, onComplete
     [stage, drawing, size.width, size.height]);
   const { layout, anchors } = board;
   const labels = useMemo(() => visibleDotLabels(layout.dots, trace.confirmed, guided), [layout, trace.confirmed, guided]);
-  const audio = useDotAudio(volume);
+  const audio = useDotAudio(volume, guided);
   const cancelAudio = audio.cancel;
   const lifecycle = useAppLifecycle();
   const active = !paused && lifecycle === 'foreground';
@@ -115,12 +115,14 @@ function DrawingRound({ stage, paused, volume, guided, reducedMotion, onComplete
     if (before === after) return;
     commit(after);
     if (after.phase === 'complete' && before.phase !== 'complete') {
-      audio.celebrate(drawing.soundId, getDotNumberSpeech(after.confirmed).he);
+      audio.celebrate(drawing.soundId, { text: getDotNumberSpeech(after.confirmed).he,
+        after: { text: (stage % 2 ? DOT_ENCOURAGEMENT.praise : DOT_ENCOURAGEMENT.excellent).he, deadline: performance.now() + revealMs } });
       onComplete(after, drawing.id);
     } else if (after.confirmed > before.confirmed) {
       setGuide(false);
       audio.start();
-      void audio.say(getDotNumberSpeech(after.confirmed).he);
+      void audio.say({ text: getDotNumberSpeech(after.confirmed).he,
+        ...(guided && after.confirmed === layout.dots.length - 1 ? { after: { text: DOT_ENCOURAGEMENT.oneLeft.he, hint: true } } : {}) });
     }
   };
   const advance = () => {
@@ -131,15 +133,17 @@ function DrawingRound({ stage, paused, volume, guided, reducedMotion, onComplete
     audio.cancel();
     onAdvance();
   };
-  const latestAdvance = useRef(advance);
-  useLayoutEffect(() => { latestAdvance.current = advance; });
+  const latest = useRef({ advance, remainingWordMs: audio.remainingWordMs });
+  useLayoutEffect(() => { latest.current = { advance, remainingWordMs: audio.remainingWordMs }; });
   useEffect(() => {
     if (!complete || !active) return;
     let departureTimer: ReturnType<typeof setTimeout>;
     const timer = setTimeout(() => {
-      if (reducedMotion) { latestAdvance.current(); return; }
-      setDeparting(true);
-      departureTimer = setTimeout(() => latestAdvance.current(), 750);
+      if (!reducedMotion) setDeparting(true);
+      // Only a word already admitted to the audio clock may finish. Never
+      // wait for a fetch, pending narration, or a suspended audio device.
+      departureTimer = setTimeout(() => latest.current.advance(),
+        Math.max(reducedMotion ? 0 : 750, Math.min(1800, latest.current.remainingWordMs())));
     }, revealMs);
     return () => { clearTimeout(timer); clearTimeout(departureTimer); setDeparting(false); };
   }, [active, complete, reducedMotion]);

@@ -23,7 +23,7 @@ export interface RecordedSpeechPlayOptions {
   volume: number;
   onStart: () => void;
   /** Recheck a time-sensitive request after the sprite has finished loading. */
-  shouldStart?: () => boolean;
+  shouldStart?: (duration: number) => boolean;
 }
 
 export interface RecordedSpeechBackend {
@@ -121,7 +121,7 @@ export class RecordedSpeechPlayer implements RecordedSpeechBackend {
       throw new Error(`Recorded speech is missing for ${options.locale}: ${options.text}`);
     }
     const buffer = await this.loadBuffer(clip.src, generation);
-    if (!buffer || generation !== this.cancellationGeneration || options.shouldStart?.() === false) {
+    if (!buffer || generation !== this.cancellationGeneration || options.shouldStart?.(clip.duration) === false) {
       return;
     }
 

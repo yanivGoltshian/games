@@ -2,7 +2,7 @@
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getDotNumberSpeech } from '../content/dotSpeech';
+import { DOT_ENCOURAGEMENT, getDotNumberSpeech } from '../content/dotSpeech';
 import { createInitialSettings } from '../domain/progression';
 import { ConnectDotsAudio } from '../services/connectDotsAudio';
 import { dotRecordedSpeechPlayer } from '../services/dotRecordedSpeech';
@@ -77,7 +77,7 @@ describe('drawing round audio and navigation', () => {
     expect(ConnectDotsAudio.prototype.playObject).toHaveBeenCalledOnce();
     const oldSubjectEnded = vi.mocked(ConnectDotsAudio.prototype.playObject).mock.lastCall![2]!;
     if (mode === 'manual') await act(() => host.querySelector<HTMLButtonElement>('.living-dots__next')!.click());
-    await act(() => vi.advanceTimersByTimeAsync(4100));
+    await act(() => vi.advanceTimersByTimeAsync(4300));
     expect(cancel).toHaveBeenCalled();
     expect(host.querySelector('[data-stage="2"][data-confirmed="0"]')).not.toBeNull();
     const calls = played.mock.calls.length;
@@ -97,7 +97,7 @@ describe('drawing round audio and navigation', () => {
     expect(played).toHaveBeenCalledTimes(count);
     expect(host.querySelector('[data-stage="1"][data-phase="complete"]')).not.toBeNull();
     await act(async () => { window.dispatchEvent(new Event('pageshow')); });
-    await act(() => vi.advanceTimersByTimeAsync(4100));
+    await act(() => vi.advanceTimersByTimeAsync(4300));
     expect(host.querySelector('[data-stage="2"][data-confirmed="0"]')).not.toBeNull();
     expect(complete).toHaveBeenCalledTimes(1);
   });
@@ -108,12 +108,13 @@ describe('drawing round audio and navigation', () => {
     for (let n = 1; n <= 5; n++) {
       await act(async () => host.querySelector(`[data-number="${n}"]`)!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' })));
     }
-    expect(played.mock.calls.map(([c]) => c.text)).toEqual([1, 2, 3, 4].map(n => getDotNumberSpeech(n).he));
+    const early = [1, 2, 3, 4].map(n => getDotNumberSpeech(n).he);
+    expect(played.mock.calls.map(([c]) => c.text)).toEqual([...early, DOT_ENCOURAGEMENT.oneLeft.he]);
     const [object, delay, ended] = vi.mocked(ConnectDotsAudio.prototype.playObject).mock.lastCall!;
     expect([object, delay]).toEqual(['fish', .345]);
     await act(async () => ended!());
     expect(played.mock.calls.map(([c]) => [c.text, c.locale, c.volume])).toEqual(
-      [1, 2, 3, 4, 5].map(n => [getDotNumberSpeech(n).he, 'he-IL', .6]));
+      [...early, DOT_ENCOURAGEMENT.oneLeft.he, getDotNumberSpeech(5).he, DOT_ENCOURAGEMENT.praise.he].map(text => [text, 'he-IL', .6]));
   });
 
   it('turns off answer styling and coaching without resetting an active stroke', async () => {
@@ -134,6 +135,21 @@ describe('drawing round audio and navigation', () => {
     expect(host.querySelector('[data-confirmed="3"] [data-number="3"][data-done="true"]')).not.toBeNull();
     await act(() => toggle.click());
     expect(host.querySelector('[data-number="4"][data-next="true"]')).not.toBeNull();
+  });
+
+  it('does not give a one-left voice hint when independent or start praise too late to finish', async () => {
+    const played: string[] = [];
+    vi.spyOn(dotRecordedSpeechPlayer, 'play').mockImplementation(async clip => {
+      if (clip.shouldStart?.(1) !== false) { played.push(clip.text); clip.onStart(); }
+    });
+    await render();
+    await act(() => host.querySelector<HTMLButtonElement>('[aria-pressed]')!.click());
+    for (let n = 1; n <= 5; n++) {
+      await act(async () => host.querySelector(`[data-number="${n}"]`)!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' })));
+    }
+    await act(() => vi.advanceTimersByTimeAsync(3700));
+    await act(async () => vi.mocked(ConnectDotsAudio.prototype.playObject).mock.lastCall![2]!());
+    expect(played).toEqual([1, 2, 3, 4, 5].map(n => getDotNumberSpeech(n).he));
   });
 
   it('keeps the fresh-stroke instruction after an out-of-order touch between two strokes', async () => {

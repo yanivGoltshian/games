@@ -130,6 +130,18 @@ try {
   for (let s = 1; s <= 28; s++) {
     const count = 2 * s + 3;
     await page.waitForFunction(n => document.querySelector('.living-dots__round')?.dataset.stage === String(n), s);
+    if (s === 28) {
+      // Isolated browser profile: exercise the longest final count without
+      // the extra departure-animation time or any network fallback.
+      await page.evaluate(() => {
+        const key = 'sean-learning-adventure-progress';
+        const profile = JSON.parse(localStorage.getItem(key));
+        profile.settings.reducedMotion = true;
+        localStorage.setItem(key, JSON.stringify(profile));
+      });
+      await page.reload();
+      await page.locator('.living-dots[data-motion="reduced"] [data-stage="28"]').waitFor();
+    }
     const id = await stage.getAttribute('data-drawing');
     let touching = false;
     let minLabels = count;
@@ -163,7 +175,7 @@ try {
       await page.evaluate(() => { window.dotEnded = []; window.dotTruncated = []; });
     }
     for (let n = 1; n <= count; n++) {
-      if (s === 1 && n > 1) await page.waitForFunction(k => window.dotEnded.length >= k, n - 1);
+      if (s === 1 && n > 1) await page.waitForFunction(k => window.dotEnded.length >= k, n === 5 ? 5 : n - 1);
       if (['duck', 'train'].includes(id) && n === count - 5) endMovie = await recordWin(page, output, id);
       if (endMovie) await page.waitForTimeout(170); // Preserve several visible strokes in the sample.
       if (n === 5 && s === 11) {
@@ -202,34 +214,45 @@ try {
     assert.equal(profile.totalStars, s);
     assert.equal(profile.dotStickers.at(-1), id);
     if ([1, 3, 11, 28].includes(s) || id === 'train') {
-      await page.waitForFunction(() => getComputedStyle(document.querySelector('.living-dots__finished-ink')).opacity === '0');
+      await page.waitForFunction(() => {
+        const style = getComputedStyle(document.querySelector('.living-dots__finished-ink'));
+        return style.opacity === '0' || style.display === 'none';
+      });
       await snapshot(`${id}-awake`);
     }
     if (s === 1) {
-      await assertHeard(countWords.slice(0, count));
-      receipt.slowOnsets = await page.evaluate(() => window.dotOnsets.map(c => c.onset));
+      await assertHeard([...countWords.slice(0, 4), 'עוד נקודה אחת!', countWords[4], 'כל הכבוד!']);
+      const slow = await page.evaluate(() => [0, 1, 2, 3, 5].map((j,i) => {
+        const c = window.dotOnsets[j];
+        return { onset: c.onset, latency: Math.round(c.wall + c.onset * 1000 - window.dotAccepted[`1:${i + 1}`]) };
+      }));
+      receipt.slowOnsets = slow.map(c => c.onset);
       assert(Math.max(...receipt.slowOnsets) < .20, 'Recorded voice should begin without the old padded lead-in.');
-      receipt.slowTouchToVoiceMs = await page.evaluate(() => window.dotOnsets.map((c,i) =>
-        Math.round(c.wall + c.onset * 1000 - window.dotAccepted[`1:${i + 1}`])));
+      receipt.slowTouchToVoiceMs = slow.map(c => c.latency);
       assert(receipt.slowTouchToVoiceMs.slice(0, -1).every(ms => ms >= 0 && ms < 300));
     }
     if (endMovie) {
-      await page.waitForTimeout(2050);
+      const praise = manifest.entries[`he-IL\0${s % 2 ? 'כל הכבוד!' : 'מצוין!'}`];
+      await page.waitForFunction(c => window.dotEnded.at(-1)?.[0] === c.offset && window.dotEnded.at(-1)?.[1] === c.duration, praise);
       receipt.wins.push(await endMovie());
     }
     if (s === 28) {
       const final = manifest.entries[`he-IL\0${countWords[count - 1]}`];
       await page.waitForFunction(clip => window.dotEnded.some(([a,b]) => a === clip.offset && b === clip.duration), final);
+      const praise = manifest.entries['he-IL\0מצוין!'];
+      await page.waitForFunction(clip => window.dotEnded.at(-1)?.[0] === clip.offset && window.dotEnded.at(-1)?.[1] === clip.duration, praise);
+      const truncated = await page.evaluate(() => window.dotTruncated);
+      assert(!truncated.some(([a,b]) => [final,praise].some(c => c.offset === a && c.duration === b)));
       const played = await page.evaluate(() => window.dotEnded);
       const numbers = played.map(([a,b]) => countWords.findIndex(w => {
         const clip = manifest.entries[`he-IL\0${w}`];
         return clip?.offset === a && clip.duration === b;
-      }) + 1);
+      }) + 1).filter(n => n > 0);
       assert(numbers.length < count / 2 && numbers.at(-1) === count);
       assert(numbers.every((n,i) => n > (numbers[i - 1] ?? 0)), 'Fast speech must advance, not replay stale words.');
       receipt.fastNumbers = numbers;
       receipt.decodedDurations = await page.evaluate(() => window.dotDecodes);
-      assert(receipt.decodedDurations.length >= 4 && Math.max(...receipt.decodedDurations) < 60.1,
+      assert(receipt.decodedDurations.length >= 2 && Math.max(...receipt.decodedDurations) < 60.1,
         `Unexpected decoded audio duration: ${receipt.decodedDurations}`);
     }
     receipt.stages.push({ stage: s, id, dots: count, minVisibleLabels: minLabels, ...page.viewportSize() });
