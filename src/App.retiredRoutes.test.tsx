@@ -73,7 +73,10 @@ describe('retired activity routes', () => {
       expect(document.documentElement.lang).toBe('he');
       expect(document.documentElement.dir).toBe('rtl');
       expect(document.title).toBe('מחברים נקודות לחיים');
-      expect(host.querySelector('[data-drawing="fish"]')).not.toBeNull();
+      const board = host.querySelector<HTMLElement>('[data-stage="1"][data-phase="tracing"]');
+      expect(['house', 'fish', 'sailboat']).toContain(board?.dataset.drawing);
+      expect(board?.getAttribute('aria-label')).toBe('ציור 1');
+      expect(board?.querySelector('[aria-label="נקודה 1"]')).not.toBeNull();
     } finally {
       await act(() => root.unmount());
       host.remove();
