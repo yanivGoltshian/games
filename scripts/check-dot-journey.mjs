@@ -11,82 +11,104 @@ assert(output, 'Provide a directory for screenshots and the journey receipt.');
 await mkdir(output, { recursive: true });
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: 'chrome' });
-const manifest = JSON.parse(await readFile(new URL('../public/speech/dot-counting-v2.manifest.json', import.meta.url), 'utf8'));
-const units = ['אחת', 'שתיים', 'שלוש', 'ארבע', 'חמש', 'שש', 'שבע', 'שמונה', 'תשע'];
-const countWords = [...units, 'עשר', 'אחת עשרה', 'שתים עשרה', ...units.slice(2).map(u => `${u} עשרה`),
-  ...['עשרים', 'שלושים', 'ארבעים', 'חמישים'].flatMap(t => [t, ...units.map(u => `${t} ו${u}`)])];
-const receipt = { chrome: browser.version(), stages: [], captures: [], offlineNumbers: [], wins: [] };
 const context = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
 const page = await context.newPage();
-page.setDefaultTimeout(5000);
+page.setDefaultTimeout(7500);
 const failures = [];
 page.on('pageerror', e => failures.push(e.message));
-page.on('console', m => { if (m.text().includes('Drawing narration unavailable')) failures.push(m.text()); });
+page.on('console', m => { if (/Drawing (narration unavailable|subject could not be loaded)/.test(m.text())) failures.push(m.text()); });
+const receipt = { chrome: browser.version(), stages: [], captures: [], wins: [] };
+const manifest = JSON.parse(await readFile(new URL('../public/speech/dot-counting-v2.manifest.json', import.meta.url), 'utf8'));
+const feedbackPack = JSON.parse(await readFile(new URL('../public/speech/short-feedback-v1.json', import.meta.url), 'utf8'));
+const units = ['אחת', 'שתיים', 'שלוש', 'ארבע', 'חמש', 'שש', 'שבע', 'שמונה', 'תשע'];
+const words = [...units, 'עשר', 'אחת עשרה', 'שתים עשרה', ...units.slice(2).map(u => `${u} עשרה`), 'עשרים'];
+const clip = word => {
+  const { offset, duration } = manifest.entries[`he-IL\0${word}`];
+  return [offset, duration];
+};
 const cdp = await context.newCDPSession(page);
 const finger = (type, points = []) => cdp.send('Input.dispatchTouchEvent', {
   type, touchPoints: points.map((p, i) => ({ ...p, id: i + 1 })),
 });
 const stage = page.locator('.living-dots__round');
-const confirmed = async (n, id) => {
-  await page.waitForFunction(n => document.querySelector('.living-dots__round')?.getAttribute('data-confirmed') === String(n),
-    n, { timeout: 1500 }).catch(error => { throw new Error(`${id}: dot ${n} did not render`, { cause: error }); });
-};
-const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('sean-learning-adventure-progress')));
-const dot = async n => {
-  const bounds = await stage.locator(`[data-number="${n}"] .living-dots__hit`).boundingBox();
-  assert(bounds && bounds.width >= 48 && bounds.height >= 48, `${await stage.getAttribute('data-drawing')} dot ${n}: ${JSON.stringify(bounds)}`);
-  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-};
+const storageKey = 'sean-learning-adventure-progress';
+const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
+const hints = page.getByRole('button', { name: 'רמזים למספר הבא' });
+const sound = page.locator('.living-dots__rail button[data-muted]');
+const reset = page.getByRole('button', { name: 'סבב חדש', exact: true });
+const album = page.locator('.living-dots__album');
 const snapshot = async name => {
   await page.screenshot({ path: join(output, `${name}.png`) });
   receipt.captures.push(name);
 };
-const layout = async () => {
-  const result = await stage.evaluate(el => {
-    const labels = [...el.querySelectorAll('.living-dots__dot text')].map(t => t.getBoundingClientRect());
-    const overlaps = labels.some((a, i) => labels.slice(i + 1).some(b =>
-      a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
-    const active = el.querySelector(`[data-number="${Number(el.dataset.confirmed) + 1}"] .living-dots__hit`).getBoundingClientRect();
-    return { overlaps, labels: labels.length, fits: active.left >= 0 && active.right <= innerWidth && active.top >= 0 &&
-      active.bottom <= innerHeight && document.scrollingElement.scrollWidth === innerWidth &&
-      document.scrollingElement.scrollHeight === innerHeight };
-  });
-  assert(!result.overlaps && result.fits, JSON.stringify(result));
-  return result.labels;
+const stageAt = n => page.locator(`.living-dots__round[data-stage="${n}"]:visible`).waitFor();
+const setMuted = async muted => {
+  for (let n = 0; n < 3 && (await sound.getAttribute('data-muted') === 'true') !== muted; n++) await sound.tap();
+  assert.equal(await sound.getAttribute('data-muted'), String(muted));
 };
-const mute = async () => {
-  const sound = page.locator('.living-dots__rail button').last();
-  await sound.tap();
-  assert.equal(await sound.getAttribute('aria-label'), 'השתקה');
-  await sound.tap();
-  assert.equal(await sound.getAttribute('data-muted'), 'true');
+const dot = async n => {
+  const bounds = await stage.locator(`[data-number="${n}"] .living-dots__hit`).boundingBox();
+  assert(bounds && bounds.width >= 48 && bounds.height >= 48 && bounds.x >= -.1 && bounds.y >= 0);
+  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 };
-async function assertHeard(words) {
-  const clips = words.map(word => {
-    const clip = manifest.entries[`he-IL\0${word}`];
-    assert(clip, word);
-    return [clip.offset, clip.duration];
+const confirmed = async (n, id) => {
+  await page.waitForFunction(n => document.querySelector('.living-dots__round')?.dataset.confirmed === String(n),
+    n, { timeout: 1500 }).catch(async error => {
+    throw new Error(`${id}: expected ${n} confirmed, got ${await stage.getAttribute('data-confirmed')}; ${JSON.stringify(await stage.evaluate(el => ({
+      viewport: [innerWidth, innerHeight], surface: el.querySelector('.living-dots__surface').getBoundingClientRect().toJSON(),
+      transform: el.querySelector('.living-dots__board > g').getAttribute('transform'),
+    })))}`, { cause: error });
   });
-  await page.waitForFunction(expected => {
-    return window.dotEnded.length >= expected;
-  }, clips.length, { timeout: Math.ceil(clips.reduce((total, [,duration]) => total + duration, 0) * 1000) + 10000 });
-  assert.deepEqual(await page.evaluate(() => window.dotEnded), clips, 'Each real Hebrew clip must finish once, in order.');
-  assert.deepEqual(await page.evaluate(() => window.dotTruncated), [], 'No number may be cut short by an automatic transition.');
-  receipt.offlineNumbers.push(...words.filter(word => countWords.includes(word)));
+};
+async function resize(width, height) {
+  await page.setViewportSize({ width, height });
+  // A viewport change precedes ResizeObserver delivery and React's geometry
+  // commit. Don't derive a touch trajectory from the previous orientation.
+  await page.waitForFunction(width => {
+    const board = document.querySelector('.living-dots__board');
+    const rect = board.getBoundingClientRect();
+    const paper = board.querySelector('g').getScreenCTM();
+    return rect.width === width && Math.abs(100 * paper.a - Math.min(rect.width, rect.height * 640 / 420, 1050)) < .1;
+  }, width);
 }
-try {
+
+// Sample the rendered pencil path in screen coordinates. No badge position,
+// hit target, source catalog or board-layout helper participates in this route.
+async function paperSegments(count) {
+  return stage.locator('[data-mode="hint"] .dot-art__pencil').evaluate((pencil, count) => {
+    const parts = pencil.getAttribute('d').match(/[MLQC][^MLQCZ]*/gi);
+    if (!parts || parts.length < count) throw Error(`Missing visible contour segments: ${parts}`);
+    const prefix = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    let before = 0;
+    return parts.slice(0, count).map((_, index) => {
+      prefix.setAttribute('d', parts.slice(0, index + 1).join(' '));
+      const end = prefix.getTotalLength(), samples = [];
+      const steps = Math.max(1, Math.ceil((end - before) / 9));
+      for (let step = 1; step <= steps; step++) {
+        const p = pencil.getPointAtLength(before + step / steps * (end - before)).matrixTransform(pencil.getScreenCTM());
+        samples.push({ x: p.x, y: p.y });
+      }
+      before = end;
+      return samples;
+    });
+  }, count);
+}
+async function assertBoard() {
+  const fits = await stage.evaluate(el => {
+    const labels = [...el.querySelectorAll('.living-dots__dot text')].map(t => t.getBoundingClientRect());
+    const active = el.querySelector(`[data-number="${Number(el.dataset.confirmed) + 1}"] .living-dots__hit`).getBoundingClientRect();
+    return labels.every((a, i) => labels.slice(i + 1).every(b => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom))
+      && active.left >= 0 && active.right <= innerWidth && active.top >= 0 && active.bottom <= innerHeight
+      && document.scrollingElement.scrollWidth === innerWidth && document.scrollingElement.scrollHeight === innerHeight;
+  });
+  assert(fits, 'Visible numbers must not overlap and the active target must fit the viewport.');
+}
+async function initializeAudioEvidence() {
   await page.addInitScript(installMixTap);
   await page.addInitScript(() => {
-    window.dotEnded = [];
-    window.dotTruncated = [];
-    window.dotDecodes = [];
-    window.dotCues = [];
-    window.dotOnsets = [];
-    window.dotAccepted = {};
+    window.dotEnded = []; window.dotTruncated = []; window.dotCues = []; window.dotOnsets = []; window.dotAccepted = {}; window.dotDecodes = [];
     new MutationObserver(changes => {
-      for (const { target } of changes) {
-        window.dotAccepted[`${target.dataset.stage}:${target.dataset.confirmed}`] ??= performance.now();
-      }
+      for (const { target } of changes) window.dotAccepted[`${target.dataset.stage}:${target.dataset.confirmed}`] ??= performance.now();
     }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-confirmed'] });
     const decode = BaseAudioContext.prototype.decodeAudioData;
     BaseAudioContext.prototype.decodeAudioData = function (...args) {
@@ -97,12 +119,11 @@ try {
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (args.length === 3) {
-        const from = this.context.currentTime;
-        const data = this.buffer.getChannelData(0), rate = this.buffer.sampleRate;
+        const from = this.context.currentTime, data = this.buffer.getChannelData(0), rate = this.buffer.sampleRate;
         const offset = Math.round(args[1] * rate);
         let i = offset;
         while (i < offset + args[2] * rate && Math.abs(data[i]) < .015) i++;
-        window.dotOnsets.push({ start: from, wall: performance.now(), onset: (i - offset) / rate, clip: args.slice(1) });
+        window.dotOnsets.push({ wall: performance.now(), onset: (i - offset) / rate, clip: args.slice(1) });
         this.addEventListener('ended', () => {
           window.dotEnded.push(args.slice(1));
           if (this.context.currentTime - from < args[2] - .05) window.dotTruncated.push(args.slice(1));
@@ -111,178 +132,182 @@ try {
       return start.apply(this, args);
     };
   });
+}
+try {
+  await initializeAudioEvidence();
   await page.goto(url.href);
-  await page.locator('[data-domain="connectDots"] button').waitFor();
+  const enter = page.locator('[data-domain="connectDots"] button');
+  await enter.waitFor();
   assert.equal(await page.locator('.portal-grid__item button').count(), 9);
-  const cleanHome = await page.evaluate(() => {
+  assert(await page.evaluate(() => {
     const gear = document.querySelector('.floating-gear').getBoundingClientRect();
     return [...document.querySelectorAll('.portal-grid__item button')].every(button => {
       const b = button.getBoundingClientRect();
       return b.width >= 48 && b.height >= 48 && b.bottom <= innerHeight && b.top >= gear.bottom;
     });
-  });
-  assert(cleanHome, 'Settings must not cover any game.');
+  }));
   await snapshot('home-320');
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 45000 });
   await context.setOffline(true);
-  await page.reload();
-  await page.locator('[data-domain="connectDots"] button').tap();
-  for (let s = 1; s <= 28; s++) {
-    const count = 2 * s + 3;
-    await page.waitForFunction(n => document.querySelector('.living-dots__round')?.dataset.stage === String(n), s);
-    if (s === 28) {
-      // Isolated browser profile: exercise the longest final count without
-      // the extra departure-animation time or any network fallback.
-      await page.evaluate(() => {
-        const key = 'sean-learning-adventure-progress';
-        const profile = JSON.parse(localStorage.getItem(key));
-        profile.settings.reducedMotion = true;
-        localStorage.setItem(key, JSON.stringify(profile));
-      });
-      await page.reload();
-      await page.locator('.living-dots[data-motion="reduced"] [data-stage="28"]').waitFor();
+  await page.reload(); await enter.tap(); await stageAt(1);
+  const { dotRun: { order, id: originalId } } = await saved();
+  assert.equal(new Set(order).size, order.length);
+  assert(['lion', 'snail', 'turtle', 'balloon'].every(id => order.includes(id)));
+  const legacyStickers = [
+    'fish', 'sailboat', 'duck', 'teddy', 'airplane', 'butterfly', 'car', 'tractor', 'house', 'elephant', 'dinosaur', 'train', 'spaceship',
+    'fish-shell', 'sailboat-waves', 'duck-lilypad', 'teddy-scarf', 'airplane-cloud', 'butterfly-eyespots', 'car-rally', 'tractor-furrows',
+    'house-doorway', 'elephant-water', 'dinosaur-egg', 'train-hills', 'spaceship-moon', 'dinosaur-volcano', 'weather',
+  ];
+  let testedFast = false;
+  for (const [index, id] of order.entries()) {
+    const s = index + 1, slow = s === 1;
+    await stageAt(s);
+    assert.equal(await stage.getAttribute('data-drawing'), id);
+    const count = Number(await stage.getAttribute('data-count'));
+    assert(count >= 2 && count <= 20 && (!slow || count <= 7));
+    const movie = id === 'house' || id === 'lion';
+    const fast = !movie && !testedFast && count >= 12;
+    const audible = movie || slow || fast;
+    await setMuted(!audible);
+    const tablet = id === 'lion';
+    await resize(tablet ? 768 : 320, tablet ? 1024 : 568);
+    if (s === 2) await hints.tap();
+    const independent = await hints.getAttribute('aria-pressed') === 'false';
+    assert.equal(independent, !slow);
+    if (independent) {
+      assert.equal(await stage.locator('[data-next="true"]').count(), 0);
+      assert(!/\d/.test(await stage.locator('.living-dots__status').innerText()));
     }
-    const id = await stage.getAttribute('data-drawing');
-    let touching = false;
-    let minLabels = count;
-    let endMovie;
-    const hints = page.getByRole('button', { name: 'רמזים למספר הבא' });
-    const sound = page.locator('.living-dots__rail button[data-muted]');
-    if (id === 'train') await page.setViewportSize({ width: 768, height: 1024 });
-    if (id === 'duck' || id === 'train') await sound.tap(); // Return from mute to normal volume.
-    if ([1, 3, 11, 28].includes(s)) await snapshot(`${id}-board`);
-    if (s === 1) {
-      await finger('touchStart', [await dot(3)]);
-      await finger('touchEnd');
-      assert.equal(await stage.getAttribute('data-confirmed'), '0');
+    if (slow || movie || s === 2) await snapshot(`${id}-board`);
+    const baseline = await page.evaluate(() => {
+      window.dotEnded = []; window.dotTruncated = []; window.dotOnsets = [];
+      return window.dotCues.length;
+    });
+    let paper = await paperSegments(count);
+    let capture;
+    if (slow) {
+      const wrong = paper[Math.floor(count / 2)].at(-1);
+      await finger('touchStart', [wrong]); await finger('touchEnd'); await confirmed(0, id);
       const first = await dot(1);
       await finger('touchStart', [first]);
-      await finger('touchStart', [first, await dot(3)]);
-      await finger('touchMove', [first, await dot(2)]);
-      await finger('touchEnd');
-      assert.equal(await stage.getAttribute('data-confirmed'), '1', 'A second finger must not trace for the primary finger.');
-    }
-    if (s === 2) await mute();
-    const silentBaseline = s === 2 && await page.evaluate(() => [window.dotOnsets.length, window.dotCues.length]);
-    if (s === 3) {
-      await hints.tap();
-      assert.equal(await hints.getAttribute('aria-pressed'), 'false');
-      await snapshot('duck-without-hints');
-    }
-    if (id === 'train') await snapshot('train-tablet-without-hints');
-    if (s === 28) {
-      if (await sound.getAttribute('data-muted') === 'true') await sound.tap();
-      await page.evaluate(() => { window.dotEnded = []; window.dotTruncated = []; });
+      await finger('touchStart', [first, wrong]); await finger('touchMove', [first, await dot(2)]);
+      await finger('touchEnd'); await confirmed(1, id);
     }
     for (let n = 1; n <= count; n++) {
-      if (s === 1 && n > 1) await page.waitForFunction(k => window.dotEnded.length >= k, n === 5 ? 5 : n - 1);
-      if (['duck', 'train'].includes(id) && n === count - 5) endMovie = await recordWin(page, output, id);
-      if (endMovie) await page.waitForTimeout(170); // Preserve several visible strokes in the sample.
-      if (n === 5 && s === 11) {
+      await assertBoard();
+      if (slow && n > 1) {
+        const required = n === count ? n : n - 1;
+        await page.waitForFunction(k => window.dotEnded.length >= k, required);
+      }
+      if (movie && n === count - 1) capture = await recordWin(page, output, id);
+      if (n === 4 && s === 2) {
         await finger('touchEnd');
-        await page.setViewportSize({ width: 568, height: 320 });
-        await page.waitForFunction(() => document.querySelector('.living-dots__surface').clientWidth === 568);
-        assert.equal(await stage.getAttribute('data-confirmed'), '4');
-        await finger('touchStart', [await dot(4)]);
-        touching = true;
+        page.once('dialog', d => d.dismiss());
+        await reset.tap(); await confirmed(3, id);
+        await resize(568, 320);
+        paper = await paperSegments(count);
+        await finger('touchStart', [paper[2].at(-1)]);
       }
-      minLabels = Math.min(minLabels, await layout());
-      const needsPress = await stage.locator('.living-dots__status').innerText();
-      if (s >= 3) {
-        assert(!/\d/.test(needsPress), 'The independent footer must not give away the answer.');
-        assert.equal(await stage.locator('[data-next="true"]').count(), 0);
-        if (s === 28 && n < count) assert(await stage.locator('[role="button"][aria-disabled="false"]').count() >= 2);
-      }
-      if (touching && needsPress.includes('קו חדש')) { await finger('touchEnd'); touching = false; }
-      if (!touching) {
-        if (n !== 1 && !needsPress.includes('קו חדש')) await finger('touchStart', [await dot(n - 1)]);
-        else {
-          await finger('touchStart', [await dot(n)]);
-          touching = true;
-          await confirmed(n, id);
-          continue;
-        }
-        touching = true;
-      }
-      await finger('touchMove', [await dot(n)]);
+      if (n === 1) await finger('touchStart', [slow ? await dot(1) : paper[0][0]]);
+      else if (slow || fast) await finger('touchMove', [await dot(n)]);
+      else for (const sample of paper[n - 1]) await finger('touchMove', [sample]);
       await confirmed(n, id);
+      if (n > 1 && n < count) {
+        const inkTip = await stage.locator('.living-dots__ink').evaluate(path => {
+          const p = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
+          return { x: p.x, y: p.y };
+        });
+        const mark = paper[n - 1].at(-1);
+        assert(Math.hypot(inkTip.x - mark.x, inkTip.y - mark.y) < 1.5, `${id} ${n}: ink tip detached from paper`);
+      }
     }
-    if (touching) await finger('touchEnd');
+    await finger('touchEnd');
     assert.equal(await stage.getAttribute('data-phase'), 'complete');
-    if (silentBaseline) assert.deepEqual(await page.evaluate(() => [window.dotOnsets.length, window.dotCues.length]), silentBaseline);
-    const profile = await saved();
-    assert.equal(profile.totalStars, s);
-    assert.equal(profile.dotStickers.at(-1), id);
-    if ([1, 3, 11, 28].includes(s) || id === 'train') {
-      await page.waitForFunction(() => {
-        const style = getComputedStyle(document.querySelector('.living-dots__finished-ink'));
-        return style.opacity === '0' || style.display === 'none';
-      });
-      await snapshot(`${id}-awake`);
-    }
-    if (s === 1) {
-      await assertHeard([...countWords.slice(0, 4), 'עוד נקודה אחת!', countWords[4], 'כל הכבוד!']);
-      const slow = await page.evaluate(() => [0, 1, 2, 3, 5].map((j,i) => {
-        const c = window.dotOnsets[j];
-        return { onset: c.onset, latency: Math.round(c.wall + c.onset * 1000 - window.dotAccepted[`1:${i + 1}`]) };
+    const before = await saved();
+    assert.equal(before.dotRun.completed, s);
+    assert.equal(before.dotStickers.at(-1), id);
+    assert.equal(before.totalStars, s);
+    if (slow || movie) await snapshot(`${id}-awake`);
+    if (slow || fast) {
+      const { offset, duration } = feedbackPack.entries['he-IL\0win'];
+      const praise = [offset, duration];
+      await page.waitForFunction(c => window.dotEnded.some(([a,b]) => a === c[0] && b === c[1]), praise);
+      const { ended, truncated, onsets, accepted, decoded } = await page.evaluate(() => ({
+        ended: window.dotEnded, truncated: window.dotTruncated, onsets: window.dotOnsets, accepted: window.dotAccepted, decoded: window.dotDecodes,
       }));
-      receipt.slowOnsets = slow.map(c => c.onset);
-      assert(Math.max(...receipt.slowOnsets) < .20, 'Recorded voice should begin without the old padded lead-in.');
-      receipt.slowTouchToVoiceMs = slow.map(c => c.latency);
-      assert(receipt.slowTouchToVoiceMs.slice(0, -1).every(ms => ms >= 0 && ms < 300));
+      assert.deepEqual(truncated, []);
+      if (slow) {
+        const heard = [...words.slice(0, count - 1), 'עוד נקודה אחת!', words[count - 1]];
+        assert.deepEqual(ended, [...heard.map(clip), praise]);
+        receipt.slowTouchToVoiceMs = onsets.slice(0, count - 1).map((o,i) => o.wall + o.onset * 1000 - accepted[`1:${i + 1}`]);
+        assert(receipt.slowTouchToVoiceMs.every(ms => ms >= -20 && ms < 300), JSON.stringify(receipt.slowTouchToVoiceMs));
+        assert(onsets.every(o => o.onset < .20));
+      } else {
+        const nums = ended.map(([a,b]) => words.findIndex(w => { const c = clip(w); return a === c[0] && b === c[1]; }) + 1).filter(Boolean);
+        assert(nums.length < count && nums.at(-1) === count && nums.every((n,i) => n > (nums[i-1] ?? 0)));
+        receipt.fastNumbers = nums; testedFast = true;
+      }
+      assert(Math.max(...decoded) < 60.1);
     }
-    if (endMovie) {
-      const praise = manifest.entries[`he-IL\0${s % 2 ? 'כל הכבוד!' : 'מצוין!'}`];
-      await page.waitForFunction(c => window.dotEnded.at(-1)?.[0] === c.offset && window.dotEnded.at(-1)?.[1] === c.duration, praise);
-      receipt.wins.push(await endMovie());
-    }
-    if (s === 28) {
-      const final = manifest.entries[`he-IL\0${countWords[count - 1]}`];
-      await page.waitForFunction(clip => window.dotEnded.some(([a,b]) => a === clip.offset && b === clip.duration), final);
-      const praise = manifest.entries['he-IL\0מצוין!'];
-      await page.waitForFunction(clip => window.dotEnded.at(-1)?.[0] === clip.offset && window.dotEnded.at(-1)?.[1] === clip.duration, praise);
-      const truncated = await page.evaluate(() => window.dotTruncated);
-      assert(!truncated.some(([a,b]) => [final,praise].some(c => c.offset === a && c.duration === b)));
-      const played = await page.evaluate(() => window.dotEnded);
-      const numbers = played.map(([a,b]) => countWords.findIndex(w => {
-        const clip = manifest.entries[`he-IL\0${w}`];
-        return clip?.offset === a && clip.duration === b;
-      }) + 1).filter(n => n > 0);
-      assert(numbers.length < count / 2 && numbers.at(-1) === count);
-      assert(numbers.every((n,i) => n > (numbers[i - 1] ?? 0)), 'Fast speech must advance, not replay stale words.');
-      receipt.fastNumbers = numbers;
-      receipt.decodedDurations = await page.evaluate(() => window.dotDecodes);
-      assert(receipt.decodedDurations.length >= 2 && Math.max(...receipt.decodedDurations) < 60.1,
-        `Unexpected decoded audio duration: ${receipt.decodedDurations}`);
-    }
-    receipt.stages.push({ stage: s, id, dots: count, minVisibleLabels: minLabels, ...page.viewportSize() });
-    console.log(`Stage ${s}: ${id}, ${count} ordered dots.`);
-    if (s !== 1 && s !== 28) await stage.locator('.living-dots__next').tap();
-    if (s === 3) {
-      await page.reload();
-      await page.locator('.living-dots__round[data-stage="4"]').waitFor();
-      assert.equal(await hints.getAttribute('aria-pressed'), 'false', 'Preference survives offline reload.');
-      await mute();
+    // House takes the automatic departure; lion explicitly tests immediate manual Next.
+    if (!slow && id !== 'house') await stage.locator('.living-dots__next').tap();
+    if (s < order.length) await stageAt(s + 1); else await album.waitFor();
+    if (capture) receipt.wins.push(await capture());
+    if (!audible) assert.deepEqual(await page.evaluate(() => [window.dotCues.length, window.dotOnsets.length]), [baseline, 0]);
+    receipt.stages.push({ stage: s, id, dots: count, input: slow || fast ? 'number' : 'visible contour', ...page.viewportSize() });
+    console.log(`Stage ${s}/${order.length}: ${id}, ${count} ordered dots.`);
+    if (s === 2) {
+      await page.reload(); await stageAt(3);
+      assert.equal(await hints.getAttribute('aria-pressed'), 'false');
+      assert.deepEqual((await saved()).dotRun, { id: originalId, order, completed: 2 });
     }
   }
-  await page.locator('.living-dots__album').waitFor();
-  assert.equal(await page.locator('.living-dots__album li button').count(), 28);
+  assert(testedFast && receipt.wins.length === 2);
   await snapshot('completed-album');
-  await page.locator('.living-dots__album li button').first().tap();
-  for (let n = 1; n <= 5; n++) await stage.locator(`[data-number="${n}"]`).press('Enter');
+  assert.equal(await album.locator('li button').count(), order.length);
+  await page.reload(); await album.waitFor();
+  await album.locator('li button').first().tap();
+  const replayCount = Number(await stage.getAttribute('data-count'));
+  for (let n = 1; n <= replayCount; n++) await stage.locator(`[data-number="${n}"]`).press('Enter');
+  await stage.locator('.living-dots__next').tap(); await album.waitFor();
+  const earned = await saved();
+  assert.equal(earned.totalStars, order.length);
+  page.once('dialog', d => d.accept());
+  await reset.tap(); await stageAt(1);
+  await page.reload(); await stageAt(1);
+  const restarted = await saved();
+  assert.notEqual(restarted.dotRun.id, originalId); assert.notEqual(restarted.dotRun.order[0], order[0]);
+  assert.equal(restarted.dotRun.completed, 0);
+  for (const key of ['domains', 'dotStickers', 'dotStickerPoints', 'totalStars']) assert.deepEqual(restarted[key], earned[key]);
+  // An old browser profile, including retired artwork and an unrelated game star.
+  await page.evaluate(({ key, legacyStickers }) => {
+    const progress = JSON.parse(localStorage.getItem(key));
+    delete progress.dotRun; delete progress.dotStickerPoints;
+    progress.dotStickers = legacyStickers; progress.domains.counting.stars = 1;
+    progress.totalStars = progress.dotStickers.length + 1; progress.settings.reducedMotion = true;
+    localStorage.setItem(key, JSON.stringify(progress));
+  }, { key: storageKey, legacyStickers });
+  await page.reload(); await stageAt(14);
+  await page.getByRole('button', { name: /אוסף המדבקות/ }).tap(); await album.waitFor();
+  assert.equal(await album.locator('li').count(), 28);
+  await album.locator('li button').filter({ has: page.locator('[data-dot-art="airplane-cloud"]') }).tap();
+  assert.equal(await stage.getAttribute('data-drawing'), 'airplane');
+  const oldReplayCount = Number(await stage.getAttribute('data-count'));
+  assert(oldReplayCount <= 20);
+  await setMuted(false);
+  for (let n = 1; n <= oldReplayCount; n++) await stage.locator(`[data-number="${n}"]`).press('Enter');
   await stage.locator('.living-dots__next').tap();
-  assert.equal((await saved()).totalStars, 28);
-  await page.locator('.living-dots__rail button').first().tap();
-  await page.reload();
-  await page.locator('[data-domain="connectDots"] button').tap();
-  await page.locator('.living-dots__album').waitFor();
-  assert.equal(await page.locator('.living-dots__album li button').count(), 28);
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.locator('.living-dots__album li button').first().tap();
-  await snapshot('desktop-fish');
+  const still = stage.locator('.living-dots__departure');
+  await still.waitFor();
+  assert.equal(await still.evaluate(el => getComputedStyle(el).animationName), 'none');
+  assert.equal(await page.evaluate(() => window.dotCues.length), 2, 'The reduced-motion picture still plays its subject.');
+  await album.waitFor();
+  assert.deepEqual((await saved()).dotStickers, legacyStickers);
+  assert.equal((await saved()).totalStars, 29);
+  await snapshot('legacy-album');
   assert.deepEqual(failures, []);
   await writeFile(join(output, 'journey.json'), JSON.stringify(receipt, null, 2));
-  console.log(`Chrome ${receipt.chrome}: 28/28 offline touch stages; 896 ordered targets; 28 unique stickers; deliberate speech, coalesced fast speech and two in-game win recordings.`);
+  console.log(`Chrome ${receipt.chrome}: ${order.length} offline drawings, two real mixed slide recordings, reset/reload/archived replay.`);
 } finally {
   await browser.close();
 }

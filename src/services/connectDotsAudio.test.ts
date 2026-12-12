@@ -43,7 +43,7 @@ class Context extends EventTarget {
 
 const audible = { quietMode: false, soundLevel: .7 };
 const objects: DotSoundObject[] = [
-  'fish', 'sailboat', 'teddy', 'airplane', 'butterfly', 'car', 'tractor', 'house', 'elephant', 'train', 'spaceship', 'dinosaur', 'duck', 'weather',
+  'fish', 'sailboat', 'teddy', 'airplane', 'butterfly', 'car', 'tractor', 'lion', 'elephant', 'train', 'spaceship', 'dinosaur', 'duck', 'weather',
 ];
 
 function peak(samples: Float32Array) {
@@ -240,15 +240,19 @@ describe('connect-the-dots audio', () => {
     expect(replacement.stop).toHaveBeenCalledOnce();
   });
 
-  it('schedules the subject after the complete chime and never fires its narration callback on stop', () => {
-    const ended = vi.fn();
-    const delay = audio.playSuccess();
-    const chime = latest();
-    audio.playObject('train', delay, ended);
-    expect(latest().start).toHaveBeenCalledWith(context.currentTime + chime.buffer.duration);
+  it('prepares the small offline noun without playing it, then starts it on the departure clock', async () => {
+    const word = new Buffer(17750, 22050);
+    Object.assign(context, { decodeAudioData: vi.fn().mockResolvedValue(word) });
+    const get = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(new ArrayBuffer(16)));
+    await audio.prepareObject('house');
+    expect(get).toHaveBeenCalledWith('/speech/drawing-house.mp3', expect.anything());
+    expect(context.sources).toHaveLength(0);
+    expect(audio.playObject('house')).toBe(word.duration);
+    expect(latest().buffer).toBe(word);
+    expect(latest().start).toHaveBeenCalledWith(context.currentTime);
     audio.stop();
     expect(latest().onended).toBeNull();
-    expect(ended).not.toHaveBeenCalled();
+    expect(latest().stop).toHaveBeenCalledOnce();
   });
 
   it('does not queue locked effects and cannot revive stopped music after an unlock or a page hide', () => {

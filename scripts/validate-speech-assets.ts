@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { collectRecordedSpeechCatalog } from '../src/content/recordedSpeechCatalog.js';
+import { HEBREW_LETTERS } from '../src/content/letterPairs.js';
+import { SHORT_FEEDBACK } from '../src/content/shortFeedback.js';
 import type { SpeechLocale } from '../src/domain/types.js';
 import { RECORDED_NARRATION_VOICE_NAMES } from '../src/domain/narrationVoice.js';
 
@@ -15,6 +17,18 @@ const speechDirectory = resolve('public/speech');
 const SPRITE_BOUNDARY_TOLERANCE_SECONDS = 0.02;
 const CONTAINER_DURATION_TOLERANCE_SECONDS = 0.08;
 const EXPECTED_SPRITES = {
+  '/speech/letter-pairs-he-IL-v1.mp3': {
+    count: 23, bytes: 368_684,
+    sha256: '36c5e10f0ee836cac5f7b44c4849604f40a8e2c6cab3481f0946c2bcce8356fb',
+  },
+  '/speech/letter-pairs-en-US-v1.mp3': {
+    count: 23, bytes: 191_852,
+    sha256: '0fee232e4f0e12a7e6be3816bfe5790901c5d0ef5434c2f082d4582b725e4c79',
+  },
+  '/speech/letter-pairs-en-GB-v1.mp3': {
+    count: 23, bytes: 189_356,
+    sha256: 'd26b4d2933cfb99a3ba57105515a9165afe168e9f70de42ed235c0e949fe8b4f',
+  },
   '/speech/he-IL.mp3': {
     count: 603,
     bytes: 12_441_644,
@@ -421,3 +435,26 @@ for (const [src, entries] of expectedSpriteEntries.map(([spriteSrc]) => (
 }
 
 console.log(`Validated ${actualKeys.length} manifest clips and ${sprites.size} 24 kHz mono sprites.`);
+
+for (const [pack, keys] of [
+  ['letter-pairs-names-he-v2', HEBREW_LETTERS.map(l => `he-IL\0${l.glyph}`)],
+  ['short-feedback-v1', locales.flatMap(locale => Object.keys(SHORT_FEEDBACK).map(key => `${locale}\0${key}`))],
+] as const) {
+  const { entries, version } = JSON.parse(readFileSync(resolve(speechDirectory, `${pack}.json`), 'utf8')) as RecordedSpeechManifest;
+  if (version !== 2 || Object.keys(entries).length !== keys.length || !keys.every(key => Object.hasOwn(entries, key))) {
+    throw new Error(`Unexpected scoped speech keys: ${pack}`);
+  }
+  const file = `${pack}.mp3`;
+  const path = resolve(speechDirectory, file);
+  const { duration } = probeSprite(path);
+  const samples = decodeSprite(path);
+  let end = 0;
+  for (const [key, clip] of Object.entries(entries).sort(([, a], [, b]) => a.offset - b.offset)) {
+    if (clip.src !== `/speech/${file}` || clip.offset + .001 < end || clip.duration > 2) {
+      throw new Error(`Unexpected scoped speech clip: ${pack} ${key}`);
+    }
+    verifyClip(key, clip, samples, duration);
+    end = clip.offset + clip.duration;
+  }
+  console.log(`Validated ${keys.length} short clips in ${file}: ${sha256(readFileSync(path))}.`);
+}

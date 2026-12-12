@@ -61,7 +61,6 @@ export function ListeningGame({
       return;
     }
     beginInteraction();
-    const concept = learningConcepts.find((item) => item.id === optionId)!;
     const nextAttempts = attempts + 1;
     setAttempts(nextAttempts);
 
@@ -70,7 +69,6 @@ export function ListeningGame({
       const summary = onCompleteRound({ attempts: nextAttempts, requiredActions: 1, concepts: [round.targetId] });
       setCelebration({
         seed: `listening-${round.targetId}-${nextAttempts}`,
-        targetSegments: buildPhraseSegments(concept.he, concept.en, settings.languageMode, settings.englishVoiceLocale),
         tier: summary.milestone ? 'milestone' : 'standard',
         recommendation: summary.recommendation,
       });

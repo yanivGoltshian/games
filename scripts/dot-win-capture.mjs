@@ -31,7 +31,20 @@ export function installMixTap() {
     window.dotMix.connect(tap);
     connect.call(tap, ctx.destination); // Silent output keeps the tap rendering.
     const epoch = Date.now() / 1000 - ctx.currentTime;
+    const motion = [];
+    let raf;
+    const measure = () => {
+      const art = document.querySelector('.living-dots__departure');
+      if (art) {
+        const style = getComputedStyle(art);
+        const matrix = new DOMMatrixReadOnly(style.transform);
+        if (style.opacity > .1 && matrix.e > 0) motion.push({ time: ctx.currentTime, x: matrix.e });
+      }
+      raf = requestAnimationFrame(measure);
+    };
+    measure();
     window.stopWinCapture = () => {
+      cancelAnimationFrame(raf);
       window.dotMix.disconnect(tap);
       tap.disconnect();
       tap.port.close();
@@ -44,12 +57,12 @@ export function installMixTap() {
       const bytes = new Uint8Array(pcm.buffer);
       let raw = '';
       for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192));
-      return { data: btoa(raw), rate: ctx.sampleRate, start: first / ctx.sampleRate, epoch };
+      return { data: btoa(raw), rate: ctx.sampleRate, start: first / ctx.sampleRate, epoch, motion };
     };
   };
 }
 
-export async function recordWin(page, output, id) {
+export async function recordPageMix(page, output, filename) {
   const frames = [];
   let running = true;
   await page.evaluate(() => window.startWinCapture());
@@ -73,18 +86,14 @@ export async function recordWin(page, output, id) {
     assert(frames.length > 3, 'Expected live frames from the drawing and reveal');
     const pcm = Buffer.from(audio.data, 'base64');
     const duration = pcm.length / (2 * audio.rate);
-    const cues = await page.evaluate(() => window.dotCues.slice(-2));
-    const [chime, subject] = cues;
-    assert(subject.start >= chime.start + chime.duration - .001, 'Victory sounds must not mask each other');
-    const rms = cues.map(cue => {
+    const energyIn = cue => {
       let energy = 0;
       const offset = Math.round((cue.start - audio.start) * audio.rate);
       const n = Math.round(cue.duration * audio.rate);
       assert(offset >= 0 && (offset + n) * 2 <= pcm.length, 'Whole cue must be inside the actual output recording');
       for (let i = 0; i < n; i++) energy += (pcm.readInt16LE(2 * (offset + i)) / 32768) ** 2;
       return Math.sqrt(energy / n);
-    });
-    assert(rms.every(r => r > .015), `In-game chime and subject must be audible: ${rms}`);
+    };
     const tmp = await mkdtemp(join(output, 'frames-'));
     try {
       const lines = [];
@@ -101,8 +110,29 @@ export async function recordWin(page, output, id) {
       execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-i', join(tmp, 'frames.txt'),
         '-f', 's16le', '-ar', String(audio.rate), '-ac', '1', '-i', 'pipe:0', '-t', String(duration),
         '-vf', 'fps=25,pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
-        '-c:a', 'aac', '-movflags', '+faststart', join(output, `${id}-win.mp4`)], { input: pcm });
+        '-c:a', 'aac', '-movflags', '+faststart', join(output, filename)], { input: pcm });
     } finally { await rm(tmp, { recursive: true }); }
-    return { id, duration, frames: frames.length, cues, mixRms: rms };
+    return { duration, frames: frames.length, motion: audio.motion, energyIn };
+  };
+}
+
+export async function recordWin(page, output, id) {
+  const cueIndex = await page.evaluate(() => window.dotCues.length);
+  const finish = await recordPageMix(page, output, `${id}-win.mp4`);
+  return async () => {
+    const { duration, frames, motion, energyIn } = await finish();
+    const cues = await page.evaluate(i => window.dotCues.slice(i), cueIndex);
+    assert.equal(cues.length, 2, 'Exactly one chime and one subject must reach the output.');
+    const [chime, subject] = cues;
+    assert(subject.start >= chime.start + chime.duration - .001, 'Victory sounds must not mask each other');
+    const rms = cues.map(energyIn);
+    assert(rms.every(r => r > .015), `In-game chime and subject must be audible: ${rms}`);
+    assert(motion.length > 3 && motion.at(-1).x > motion[0].x + 5, 'The illustration must visibly travel.');
+    const start = Math.max(subject.start, motion[0].time);
+    const overlap = Math.min(subject.start + subject.duration, motion.at(-1).time) - start;
+    assert(overlap > .22, `Expected perceptible overlap with actual motion, measured ${overlap}s`);
+    const overlapRms = energyIn({ start, duration: overlap });
+    assert(overlapRms > .015, `Expected audible subject during the visible slide, RMS ${overlapRms}`);
+    return { id, duration, frames, cues, mixRms: rms, visibleOverlapSeconds: overlap, overlapRms };
   };
 }

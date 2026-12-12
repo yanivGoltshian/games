@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import { CaregiverGate } from './components/CaregiverGate';
 import { CaregiverPanel } from './components/CaregiverPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -13,9 +13,8 @@ import { isRetiredActivityHash, parseHash } from './routes';
 import { CountingGame } from './games/CountingGame';
 import { ListeningGame } from './games/ListeningGame';
 import { MemoryGame } from './games/MemoryGame';
-import { NumberPairsGame } from './games/NumberPairsGame';
+import { LetterPairsGame, NumberPairsGame } from './games/MatchingPairsGame';
 import { PuzzleGame } from './games/PuzzleGame';
-import { SillyAlienGame } from './games/SillyAlienGame';
 import { SortingGame } from './games/SortingGame';
 import { WordGardenGame } from './games/WordGardenGame';
 import { ConnectDotsGame } from './games/ConnectDotsGame';
@@ -80,8 +79,12 @@ export default function App() {
       ? gameMeta.connectDots.title : childGreeting(progress.settings.childName, progress.settings.languageMode);
   }, [progress.settings.childName, progress.settings.languageMode, route]);
 
-  const unlockMedia = useCallback(() => {
-    if (route.kind !== 'game' || route.domain !== 'connectDots') speechService.unlock(progress.settings);
+  const unlockMedia = useCallback((event: SyntheticEvent) => {
+    if (route.kind !== 'game' || route.domain !== 'connectDots') {
+      const letters = route.kind === 'game' ? route.domain === 'letterPairs'
+        : event.target instanceof Element && !!event.target.closest('.portal-grid__item[data-domain="letterPairs"]');
+      speechService.unlock(progress.settings, letters);
+    }
     soundService.unlock();
     setMediaReady(true);
   }, [progress.settings, route]);
@@ -140,10 +143,11 @@ export default function App() {
       </main>
     );
   } else if (route.kind === 'game' && route.domain === 'connectDots') {
-    content = <ConnectDotsGame settings={progress.settings} stickers={progress.dotStickers}
+    content = <ConnectDotsGame settings={progress.settings} stickers={progress.dotStickers} savedRun={progress.dotRun}
+      onRunChange={dotRun => setProgress(current => ({ ...current, dotRun }))}
       onHintsChange={dotHints => updateSettings({ dotHints })}
       onBack={() => navigate('/')}
-      onComplete={(trace, drawingId) => setProgress(current => recordDotDrawing(current, trace, drawingId))} />;
+      onComplete={(trace, drawingId, runId) => setProgress(current => recordDotDrawing(current, trace, drawingId, runId))} />;
   } else if (route.kind === 'game' && route.domain !== 'connectDots') {
     const domainProgress = progress.domains[route.domain];
     const gameProps = {
@@ -160,7 +164,7 @@ export default function App() {
       puzzle: <PuzzleGame {...gameProps} />,
       memory: <MemoryGame {...gameProps} />,
       numberPairs: <NumberPairsGame {...gameProps} />,
-      sillyAlien: <SillyAlienGame {...gameProps} />,
+      letterPairs: <LetterPairsGame {...gameProps} />,
       wordGarden: <WordGardenGame {...gameProps} />,
     }[route.domain];
   } else {

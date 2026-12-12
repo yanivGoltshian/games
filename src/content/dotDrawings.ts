@@ -11,11 +11,11 @@ type OrnamentPlacement = 'scene' | 'body' | 'leftWing' | 'rightWing' | 'door';
 type Ornament = Stroke & { fill: string; ink: string; close?: boolean; place?: OrnamentPlacement };
 export type DotOrnament = { path: string; fill: string; ink: string; place: OrnamentPlacement };
 
-function strokePath({ start, marks }: Stroke) {
-  const segments = marks.map((mark) =>
-    `${mark.length === 2 ? 'L' : mark.length === 4 ? 'Q' : 'C'}${mark.join(' ')}`);
-  return `M${start.join(' ')} ${segments.join(' ')}`;
+function strokeSegments({ start, marks }: Stroke) {
+  return [`M${start.join(' ')}`, ...marks.map(mark =>
+    `${mark.length === 2 ? 'L' : mark.length === 4 ? 'Q' : 'C'}${mark.join(' ')}`)];
 }
+const strokePath = (stroke: Stroke) => strokeSegments(stroke).join(' ');
 
 function asBoardPoint([x, y]: Pair) {
   return { x: x * 100 / DOT_PAPER.width, y: y * 100 / DOT_PAPER.height };
@@ -31,12 +31,14 @@ function drawing<const Id extends string>(
 ) {
   const source = { start, marks };
   const points = [start, ...marks.map(endpoint)].map(asBoardPoint);
-  const outline = `${strokePath(source)} ${returnCurve}${closed ? ' Z' : ''}`;
-  return { id, soundId: id, nameHe, points, closed, outline, source, starts: [0],
+  const segments = strokeSegments(source);
+  const outline = [segments.join(' '), returnCurve, closed ? 'Z' : ''].filter(Boolean).join(' ');
+  return { id, soundId: id, nameHe, points, closed, outline, segments, starts: [0],
     ornaments: [] as DotOrnament[] } as const;
 }
 
-const firstDrawings = [
+// Original paint outlines retained by previously earned album stickers.
+const originalDrawings = [
   // The crossover at the tail saddle is intentional in the approved five-dot fish.
   drawing('fish', 'דג', [11.75, 30.25], [[89.75, 80.5], [139, 51], [84.5, 21.25], [12.25, 72.25]]),
   drawing('sailboat', 'סירת מפרש', [76, 10], [
@@ -114,102 +116,36 @@ const firstDrawings = [
   ], 'Q69 13 80 7'),
 ] as const;
 
-// Refine ordered authored curves, not a resampled polygon: every original
-// landmark survives. Split the most spacious interval first, taking nearby
-// points on *other* contours into account too (e.g. the bill beside a wing).
-function pointOn(from: Pair, mark: Mark, t: number): Pair {
-  const mid = (a: Pair, b: Pair): Pair => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  if (mark.length === 2) return mid(from, mark);
-  const a = mid(from, [mark[0], mark[1]]);
-  const b = mid([mark[0], mark[1]], [mark[2], mark[3]]);
-  if (mark.length === 4) return mid(a, b);
-  return mid(mid(a, b), mid(b, mid([mark[2], mark[3]], [mark[4], mark[5]])));
-}
-
-function refine(strokes: readonly Stroke[], count: number) {
-  const occupied: Pair[] = [];
-  const contours = strokes.map(({ start, marks }) => {
-    let from = start;
-    occupied.push(start);
-    const edges = marks.map((mark) => {
-      const end = endpoint(mark);
-      const edge = { from, mark, samples: [{ t: 1, point: end }] };
-      occupied.push(end);
-      from = end;
-      return edge;
-    });
-    return { start, edges };
-  });
-  if (occupied.length > count) throw new Error('Dot budget is smaller than the authored landmarks');
-  while (occupied.length < count) {
-    let best: { score: number; add: () => void } | undefined;
-    for (const { edges } of contours) for (const { from, mark, samples } of edges) {
-      for (let i = 0; i < samples.length; i++) {
-        const left = samples[i - 1]?.t ?? 0;
-        const right = samples[i]!.t;
-        for (const fraction of [0.5, 0.4, 0.6]) {
-          const t = left + (right - left) * fraction;
-          const point = pointOn(from, mark, t);
-          let score = Infinity;
-          for (const [x, y] of occupied) {
-            score = Math.min(score, (point[0] - x) ** 2 + (point[1] - y) ** 2);
-          }
-          if (!best || score > best.score) best = { score, add: () => {
-            samples.splice(i, 0, { t, point });
-            occupied.push(point);
-          } };
-        }
-      }
-    }
-    if (!best || best.score === 0) throw new Error('No space for the requested dot count');
-    best.add();
-  }
-  const points: ReturnType<typeof asBoardPoint>[] = [];
-  const starts = contours.map(({ start, edges }) => {
-    const index = points.length;
-    points.push(asBoardPoint(start), ...edges.flatMap(({ samples }) => samples.map(({ point }) => asBoardPoint(point))));
-    return index;
-  });
-  return { points, starts };
-}
-
 function variation<const Id extends string>(
-  id: Id, nameHe: string, base: typeof firstDrawings[number], count: number,
-  ornaments: readonly Ornament[], outer: Stroke = base.source,
+  id: Id, nameHe: string, base: typeof originalDrawings[number], ornaments: readonly Ornament[],
 ) {
-  return { ...base, id, nameHe, ...refine([outer, ...ornaments], count), closed: false,
+  return { id, nameHe, soundId: base.id, replayId: base.id, outline: base.outline,
     ornaments: ornaments.map((s): DotOrnament => ({ path: strokePath(s) + (s.close ? ' Z' : ''),
       fill: s.fill, ink: s.ink, place: s.place ?? 'scene' })) };
 }
 
-const [fish, boat, duck, teddy, plane, butterfly, car, tractor, house, elephant, dino, train, rocket] = firstDrawings;
+const [fish, boat, duck, teddy, plane, butterfly, car, tractor, house, elephant, dino, train, rocket] = originalDrawings;
 const shell = { start: [16, 86], marks: [[10, 72, 22, 75], [26, 63, 34, 73], [48, 69, 46, 81], [38, 89], [26, 94]],
   fill: '#f5ae99', ink: '#994d59', close: true } satisfies Ornament;
-// The advanced fish follows the full body and lobes instead of the beginner's crossover.
-const fishProfile: Stroke = { start: [11, 31], marks: [[24, 32, 39, 45], [59, 18, 84, 21],
-  [114, 21, 139, 51], [124, 74, 90, 81], [62, 84, 39, 64], [26, 72, 12, 72], [10, 63, 16, 52]] };
 const variants = [
-  variation('fish-shell', 'דג וצדף', fish, 31, [shell], fishProfile),
-  variation('sailboat-waves', 'סירה על גלים', boat, 33, [{ start: [12, 91], marks: [[22, 82, 32, 92], [48, 98, 61, 94], [71, 87, 84, 95], [100, 99, 113, 95], [131, 87, 147, 92]], fill: 'none', ink: '#318b9c' }],
-    { ...boat.source, marks: [...boat.source.marks, [42, 44], [66, 20]] }),
-  variation('duck-lilypad', 'ברווז ושושנת מים', duck, 35, [{ start: [13, 87], marks: [[15, 80, 29, 82], [40, 76, 52, 86], [37, 88], [48, 94], [25, 101, 14, 94]], fill: '#83c696', ink: '#387e70', close: true }]),
-  variation('teddy-scarf', 'דובי עם צעיף', teddy, 37, [{ start: [48, 51], marks: [[65, 60, 82, 57], [101, 56, 111, 49], [99, 65], [95, 78], [83, 73], [88, 63], [66, 72, 48, 59]], fill: '#e66965', ink: '#9e444d', close: true, place: 'body' }]),
-  variation('airplane-cloud', 'מטוס בעננים', plane, 39, [{ start: [46, 28], marks: [[40, 22, 51, 17], [54, 6, 66, 13], [78, 4, 84, 17], [98, 15, 97, 26], [90, 33, 75, 29], [61, 33, 55, 30]], fill: '#d9f1ef', ink: '#568995', close: true }],
-    { ...plane.source, marks: [...plane.source.marks, [132, 39, 140, 43]] }),
-  variation('butterfly-eyespots', 'פרפר מנוקד', butterfly, 41, [
+  variation('fish-shell', 'דג וצדף', fish, [shell]),
+  variation('sailboat-waves', 'סירה על גלים', boat, [{ start: [12, 91], marks: [[22, 82, 32, 92], [48, 98, 61, 94], [71, 87, 84, 95], [100, 99, 113, 95], [131, 87, 147, 92]], fill: 'none', ink: '#318b9c' }]),
+  variation('duck-lilypad', 'ברווז ושושנת מים', duck, [{ start: [13, 87], marks: [[15, 80, 29, 82], [40, 76, 52, 86], [37, 88], [48, 94], [25, 101, 14, 94]], fill: '#83c696', ink: '#387e70', close: true }]),
+  variation('teddy-scarf', 'דובי עם צעיף', teddy, [{ start: [48, 51], marks: [[65, 60, 82, 57], [101, 56, 111, 49], [99, 65], [95, 78], [83, 73], [88, 63], [66, 72, 48, 59]], fill: '#e66965', ink: '#9e444d', close: true, place: 'body' }]),
+  variation('airplane-cloud', 'מטוס בעננים', plane, [{ start: [46, 28], marks: [[40, 22, 51, 17], [54, 6, 66, 13], [78, 4, 84, 17], [98, 15, 97, 26], [90, 33, 75, 29], [61, 33, 55, 30]], fill: '#d9f1ef', ink: '#568995', close: true }]),
+  variation('butterfly-eyespots', 'פרפר מנוקד', butterfly, [
     { start: [28, 29], marks: [[27, 16, 40, 19], [55, 22, 64, 42], [46, 43, 35, 38]], fill: '#ffe6a3', ink: '#943d66', close: true, place: 'leftWing' },
     { start: [130, 29], marks: [[130, 17, 119, 20], [105, 23, 96, 42], [116, 44, 125, 38]], fill: '#ffe6a3', ink: '#943d66', close: true, place: 'rightWing' },
   ]),
-  variation('car-rally', 'מכונית מרוץ', car, 43, [{ start: [28, 62], marks: [[56, 53], [77, 54], [96, 46], [85, 59], [63, 65], [46, 62]], fill: '#fff2a4', ink: '#a66340', close: true, place: 'body' }]),
-  variation('tractor-furrows', 'טרקטור בשדה', tractor, 45, [{ start: [11, 95], marks: [[23, 87, 40, 96], [56, 101, 72, 91], [88, 84, 105, 92], [120, 100, 147, 94]], fill: 'none', ink: '#99734b' }]),
-  variation('house-doorway', 'בית עם דלת מקושתת', house, 47, [{ start: [63, 87], marks: [[63, 70], [62, 57, 78, 55], [94, 55, 95, 69], [95, 86]], fill: '#51899c', ink: '#275c72', close: true, place: 'door' }]),
-  variation('elephant-water', 'פיל במקלחת', elephant, 49, [{ start: [141, 48], marks: [[149, 36, 144, 24], [142, 13, 133, 9], [135, 23], [127, 18], [135, 35], [133, 45]], fill: '#a0e1e2', ink: '#4e9aab', close: true }]),
-  variation('dinosaur-egg', 'דינוזאור וביצה', dino, 51, [{ start: [24, 38], marks: [[23, 24, 33, 16], [41, 8, 48, 20], [59, 38, 48, 44], [35, 50, 27, 44]], fill: '#ffd89d', ink: '#97754f', close: true }]),
-  variation('train-hills', 'רכבת בהרים', train, 53, [{ start: [10, 24], marks: [[20, 10], [29, 18], [36, 7], [46, 23]], fill: '#acdbcc', ink: '#507e78', close: true }],
-    { ...train.source, marks: [...train.source.marks, [40, 89, 19, 88, 17, 72], [10, 67], [11, 59]] }),
-  variation('spaceship-moon', 'חללית וירח', rocket, 55, [{ start: [20, 14], marks: [[31, 6, 38, 9], [27, 16, 31, 25], [35, 35, 43, 34], [32, 48, 20, 38], [12, 29, 16, 22]], fill: '#ffd785', ink: '#a37646', close: true },
+  variation('car-rally', 'מכונית מרוץ', car, [{ start: [28, 62], marks: [[56, 53], [77, 54], [96, 46], [85, 59], [63, 65], [46, 62]], fill: '#fff2a4', ink: '#a66340', close: true, place: 'body' }]),
+  variation('tractor-furrows', 'טרקטור בשדה', tractor, [{ start: [11, 95], marks: [[23, 87, 40, 96], [56, 101, 72, 91], [88, 84, 105, 92], [120, 100, 147, 94]], fill: 'none', ink: '#99734b' }]),
+  variation('house-doorway', 'בית עם דלת מקושתת', house, [{ start: [63, 87], marks: [[63, 70], [62, 57, 78, 55], [94, 55, 95, 69], [95, 86]], fill: '#51899c', ink: '#275c72', close: true, place: 'door' }]),
+  variation('elephant-water', 'פיל במקלחת', elephant, [{ start: [141, 48], marks: [[149, 36, 144, 24], [142, 13, 133, 9], [135, 23], [127, 18], [135, 35], [133, 45]], fill: '#a0e1e2', ink: '#4e9aab', close: true }]),
+  variation('dinosaur-egg', 'דינוזאור וביצה', dino, [{ start: [24, 38], marks: [[23, 24, 33, 16], [41, 8, 48, 20], [59, 38, 48, 44], [35, 50, 27, 44]], fill: '#ffd89d', ink: '#97754f', close: true }]),
+  variation('train-hills', 'רכבת בהרים', train, [{ start: [10, 24], marks: [[20, 10], [29, 18], [36, 7], [46, 23]], fill: '#acdbcc', ink: '#507e78', close: true }]),
+  variation('spaceship-moon', 'חללית וירח', rocket, [{ start: [20, 14], marks: [[31, 6, 38, 9], [27, 16, 31, 25], [35, 35, 43, 34], [32, 48, 20, 38], [12, 29, 16, 22]], fill: '#ffd785', ink: '#a37646', close: true },
     { start: [80, 35], marks: [[93, 35, 93, 48], [93, 61, 80, 61], [67, 61, 67, 48], [67, 39, 73, 37]], fill: 'none', ink: '#aa8276', close: true, place: 'body' }]),
-  variation('dinosaur-volcano', 'דינוזאור ליד הר געש', dino, 57, [
+  variation('dinosaur-volcano', 'דינוזאור ליד הר געש', dino, [
     { start: [12, 39], marks: [[25, 27], [33, 15], [44, 17], [52, 29], [62, 39]], fill: '#c99589', ink: '#8a5b65', close: true },
     { start: [27, 77], marks: [[35, 85], [36, 93], [25, 92], [17, 84]], fill: '#f2ce90', ink: '#af784d', close: true },
   ]),
@@ -229,17 +165,87 @@ const drops: Stroke[] = [
   { start: [45, 85], marks: [[53, 95, 45, 98], [37, 97, 39, 91]] },
   { start: [98, 85], marks: [[106, 95, 98, 98], [90, 97, 92, 91]] },
 ];
-const weatherStrokes = [highCloud, sun, rainCloud, ...drops];
 const weather = {
-  id: 'weather', soundId: 'weather', nameHe: 'שמש, עננים וגשם', closed: false,
-  ...refine(weatherStrokes, 59), outline: '', ornaments: [],
+  id: 'weather', soundId: 'weather', nameHe: 'שמש, עננים וגשם', replayId: null, outline: '', ornaments: [],
 } as const;
 
-export const DOT_DRAWINGS = [...firstDrawings, ...variants, weather] as const;
+export const DOT_ARCHIVED_STICKERS = [...variants, weather] as const;
 export const DOT_WEATHER_PATHS = {
   cloud: `${strokePath(highCloud)} Z`, sun: `${strokePath(sun)} Z`, rain: `${strokePath(rainCloud)} Z`,
   drops: drops.map(s => `${strokePath(s)} Z`),
 };
+export const DOT_DRAWINGS = [
+  drawing('house', 'בית', [29, 49], [[80, 10], [131, 49], [131, 92], [29, 92]]),
+  drawing('fish', 'דג', [16, 30], [
+    [35, 34, 47, 42], [67, 20, 88, 22], [119, 22, 144, 51],
+    [122, 80, 88, 81], [63, 82, 47, 63], [31, 74, 16, 76],
+  ], 'Q21 52 16 30'),
+  drawing('sailboat', 'סירת מפרש', [76, 10], [
+    [126, 68], [143, 68], [120, 89], [42, 89], [18, 68],
+  ]),
+  drawing('balloon', 'כדור פורח', [80, 9], [
+    [102, 8, 115, 23], [129, 40, 115, 57], [103, 70, 93, 73],
+    [90, 91], [70, 91], [67, 73], [53, 65, 45, 54], [34, 37, 45, 23],
+  ], 'Q56 8 80 9'),
+  drawing('duck', 'ברווז', [20, 47], [
+    [42, 61, 61, 48], [86, 43, 87, 30], [80, 9, 102, 10], [116, 10, 120, 24],
+    [130, 30, 138, 27], [140, 37, 118, 38], [111, 39, 116, 57],
+    [112, 78, 83, 83], [51, 90, 30, 70],
+  ], 'Q19 60 20 47'),
+  teddy,
+  drawing('spaceship', 'חללית', [80, 8], [
+    [104, 22, 111, 50], [138, 63, 136, 90], [111, 75, 104, 77],
+    [100, 86], [88, 87], [79, 96], [70, 87], [60, 86], [56, 77],
+    [45, 78, 24, 90], [23, 67, 49, 50],
+  ], 'Q54 22 80 8'),
+  drawing('snail', 'חילזון', [14, 77], [
+    [30, 77, 40, 65], [32, 46, 45, 30], [58, 13, 78, 18], [101, 20, 104, 46],
+    [105, 57, 100, 64], [111, 70, 116, 53], [119, 39, 132, 42],
+    [147, 43, 146, 56], [144, 67, 132, 68], [128, 84, 106, 85],
+    [75, 89, 49, 86],
+  ], 'Q24 87 14 77'),
+  drawing('turtle', 'צב', [15, 57], [
+    [29, 59], [31, 40, 47, 29], [64, 17, 83, 23], [106, 28, 114, 52],
+    [123, 38, 136, 43], [150, 47, 146, 59], [143, 69, 123, 67],
+    [115, 73], [119, 85, 109, 86], [101, 86, 99, 74], [66, 80, 52, 74],
+    [48, 88, 38, 84], [33, 81, 39, 70],
+  ], 'Q22 69 15 57'),
+  drawing('airplane', 'מטוס', [147, 48], [
+    [149, 57, 132, 59], [100, 62], [60, 92], [44, 91], [63, 63], [35, 61],
+    [12, 69], [20, 53], [11, 31], [24, 31], [42, 46], [79, 44],
+    [55, 17], [66, 15], [117, 41],
+  ], 'Q137 39 147 48'),
+  butterfly,
+  drawing('lion', 'אריה', [80, 10], [
+    [90, 5, 99, 17], [114, 9, 120, 25], [138, 23, 136, 41],
+    [151, 51, 136, 61], [143, 76, 123, 80], [121, 97, 102, 89],
+    [92, 102, 80, 92], [67, 102, 58, 89], [39, 97, 37, 80],
+    [17, 76, 24, 61], [9, 50, 24, 41], [21, 24, 40, 25],
+    [48, 9, 61, 17],
+  ], 'Q69 5 80 10'),
+  car,
+  drawing('train', 'רכבת', [22, 19], [
+    [69, 19], [69, 43], [100, 43], [98, 23], [119, 23], [117, 43],
+    [131, 43, 135, 54], [148, 70], [133, 70], [131, 94, 107, 83],
+    [101, 79, 101, 71], [62, 71], [60, 92, 39, 85], [31, 82, 31, 71],
+    [20, 71],
+  ]),
+  drawing('elephant', 'פיל', [17, 44], [
+    [17, 17, 53, 21], [79, 4, 97, 14], [123, 20, 125, 44], [123, 57, 125, 68],
+    [126, 82, 137, 71], [140, 66, 139, 58], [149, 55], [154, 82, 134, 87],
+    [113, 94, 108, 63], [102, 66], [101, 90], [87, 91], [83, 68],
+    [60, 70], [55, 91], [38, 90], [38, 72], [24, 64],
+  ], 'Q16 66 17 44'),
+  drawing('dinosaur', 'דינוזאור', [79, 32], [
+    [77, 11, 98, 12], [110, 9, 118, 20], [145, 18, 147, 32], [145, 51, 115, 46],
+    [106, 50, 112, 61], [122, 73, 106, 85], [122, 82, 124, 94], [99, 95],
+    [93, 95, 92, 86], [83, 77, 72, 84], [62, 89, 70, 96], [51, 96],
+    [44, 92, 48, 81], [19, 78, 11, 49], [32, 68, 52, 60], [65, 54, 70, 42],
+  ], 'Q79 39 79 32'),
+  tractor,
+] as const;
+
 export type DotDrawing = typeof DOT_DRAWINGS[number];
 export type DotDrawingId = DotDrawing['id'];
-export type DotSoundId = DotDrawing['soundId'];
+export type DotStickerId = DotDrawingId | typeof DOT_ARCHIVED_STICKERS[number]['id'];
+export type DotSoundId = DotDrawing['soundId'] | typeof weather['soundId'];

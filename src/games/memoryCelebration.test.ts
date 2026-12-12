@@ -15,7 +15,6 @@ import type { CelebrationInfo } from './types';
 
 const celebration: CelebrationInfo = {
   seed: 'final-pair',
-  targetSegments: [{ text: 'כלב', locale: 'he-IL' }],
   tier: 'standard',
   recommendation: null,
 };

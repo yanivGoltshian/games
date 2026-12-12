@@ -1,4 +1,4 @@
-export const DOMAIN_KEYS = ['listening', 'counting', 'sorting', 'puzzle', 'memory', 'numberPairs', 'sillyAlien', 'wordGarden'] as const;
+export const DOMAIN_KEYS = ['listening', 'counting', 'sorting', 'puzzle', 'memory', 'numberPairs', 'letterPairs', 'wordGarden'] as const;
 
 export type DomainKey = (typeof DOMAIN_KEYS)[number];
 export type LanguageMode = 'he' | 'en' | 'bilingual';
@@ -68,12 +68,19 @@ export interface DomainProgress {
 }
 
 export type DomainProgressMap = Record<DomainKey, DomainProgress>;
+export interface DotRun {
+  id: string;
+  order: readonly string[];
+  completed: number;
+}
 export interface AppProgress {
   version: number;
   updatedAt: number;
   totalStars: number;
-  /** One stable drawing ID per completed stage, in order. */
+  /** One stable ID per unique earned sticker, including retired drawings. */
   dotStickers: readonly string[];
+  dotRun?: DotRun;
+  dotStickerPoints?: number;
   settings: ToddlerSettings;
   domains: DomainProgressMap;
 }
@@ -224,18 +231,6 @@ export interface NumberPairsRound {
   selectedValues: number[];
   topRow: number[];
   bottomRow: number[];
-  promptHe: string;
-  promptEn: string;
-  signature: string;
-}
-
-export interface SillyAlienRound {
-  conceptId: string;
-  fullHe: string;
-  fullEn: string;
-  brokenHe: string;
-  brokenEn: string;
-  droppedLetterHe: string;
   promptHe: string;
   promptEn: string;
   signature: string;

@@ -216,7 +216,7 @@ try {
           await context.setOffline(true);
           await page.reload();
         }
-        const portal = page.locator(isMemory ? '.portal-card.accent-memory' : '.portal-card.accent-number-pairs');
+        const portal = page.locator(`[data-domain="${game.route}"] .portal-card`);
         await press(portal);
         const cards = page.locator(game.card);
         await cards.first().waitFor();

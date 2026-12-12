@@ -187,7 +187,6 @@ export function MemoryGame({
         });
         const info: CelebrationInfo = {
           seed: `memory-${round.pairConceptIds.join('-')}-${nextAttempts}`,
-          targetSegments: [],
           ...(secondLabelPromise ? { beforeSpeech: secondLabelPromise } : {}),
           tier: summary.milestone ? 'milestone' : 'standard',
           recommendation: summary.recommendation,

@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "entries": {
+    "he-IL\u0000win": {
+      "src": "/speech/short-feedback-v1.mp3",
+      "offset": 0.0,
+      "duration": 0.975
+    },
+    "he-IL\u0000level": {
+      "src": "/speech/short-feedback-v1.mp3",
+      "offset": 1.125,
+      "duration": 1.175
+    },
+    "en-US\u0000win": {
+      "src": "/speech/short-feedback-v1.mp3",
+      "offset": 2.45,
+      "duration": 0.915
+    },
+    "en-US\u0000level": {
+      "src": "/speech/short-feedback-v1.mp3",
+      "offset": 3.515,
+      "duration": 1.14
+    },
+    "en-GB\u0000win": {
+      "src": "/speech/short-feedback-v1.mp3",
+      "offset": 4.805,
+      "duration": 0.93
+    },
+    "en-GB\u0000level": {
+      "src": "/speech/short-feedback-v1.mp3",
+      "offset": 5.885,
+      "duration": 1.11
+    }
+  }
+}

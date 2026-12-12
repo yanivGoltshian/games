@@ -6,22 +6,19 @@ import {
   useState,
 } from 'react';
 import { CelebrationArt } from '../art/celebrations';
-import { LEVEL_UP_SPEECH } from '../content/levelUpSpeech';
-import { REAL_WORLD_PAUSE_EN, REAL_WORLD_PAUSE_HE, type PraiseTier } from '../content/praise';
+import { shortFeedback } from '../content/shortFeedback';
+import type { PraiseTier } from '../content/praise';
 import type { InteractionMediaScope } from '../domain/interactionMedia';
 import type { LevelRecommendation, ToddlerSettings } from '../domain/types';
 import { selectCelebrationVariant, type CelebrationVariant } from '../games/celebrationVariants';
-import { selectPraiseSegments } from '../games/praiseSpeech';
 import {
   createInteractionMediaUnits,
   interactionMediaCoordinator,
 } from '../services/interactionMediaCoordinator';
 import { soundService } from '../services/sound';
 import {
-  buildPersonalizedPhraseSegments,
   speechService,
   type SpeechResult,
-  type SpeechSegment,
 } from '../services/speech';
 import { scheduleSuccessAdvance } from './successTiming';
 import { cardPressFeedback } from './cardPressFeedback';
@@ -29,11 +26,9 @@ import { cardPressFeedback } from './cardPressFeedback';
 export interface SuccessOverlayProps {
   settings: ToddlerSettings;
   scope: string;
-  /** Unique per round so the deterministic praise selector varies naturally. */
+  /** Unique per round for the celebration artwork and speech request. */
   seed: string;
-  /** Spoken (and modeled) before praise: the answer/target label for this round. */
-  targetSegments: SpeechSegment[];
-  /** Existing target narration that must finish before the success sequence starts. */
+  /** A real card or tile selection already in progress, never a post-win recap. */
   beforeSpeech?: Promise<SpeechResult>;
   coordinatedSpeech?: {
     intentId: string;
@@ -44,7 +39,6 @@ export interface SuccessOverlayProps {
   celebrationVariant?: CelebrationVariant;
   soundVariant?: 'standard' | 'memory';
   soundTiming?: 'start' | 'after-speech';
-  followUpSegments?: SpeechSegment[];
   onAdvance: () => void;
 }
 
@@ -52,7 +46,6 @@ const STANDARD_MINIMUM_MS = 1400;
 const MILESTONE_MINIMUM_MS = 1800;
 const LIVENESS_GUARD_MS = 15_000;
 let previousCelebrationVariant: CelebrationVariant | null = null;
-const EMPTY_FOLLOW_UP_SEGMENTS: SpeechSegment[] = [];
 
 /**
  * Inline, non-blocking success moment: puppy mascot, tasteful confetti,
@@ -64,7 +57,6 @@ export function SuccessOverlay({
   settings,
   scope,
   seed,
-  targetSegments,
   beforeSpeech,
   coordinatedSpeech,
   tier,
@@ -72,7 +64,6 @@ export function SuccessOverlay({
   celebrationVariant: celebrationVariantOverride,
   soundVariant = 'standard',
   soundTiming = 'start',
-  followUpSegments,
   onAdvance,
 }: SuccessOverlayProps) {
   const advanceRef = useRef(onAdvance);
@@ -86,17 +77,10 @@ export function SuccessOverlay({
     return nextVariant;
   });
   advanceRef.current = onAdvance;
-  const praise = useMemo(
-    () => selectPraiseSegments(settings, tier, seed),
-    [seed, settings, tier],
-  );
-  const recommendationSegments = useMemo(
-    () => recommendation
-      ? LEVEL_UP_SPEECH.flatMap((line) => buildPersonalizedPhraseSegments(line, settings))
-      : [],
+  const acknowledgement = useMemo(
+    () => shortFeedback(recommendation ? 'level' : 'win', settings),
     [recommendation, settings],
   );
-  const extraSegments = followUpSegments ?? EMPTY_FOLLOW_UP_SEGMENTS;
   const advanceOnce = useCallback((interruptSpeech = false) => {
     if (advancedRef.current) {
       return;
@@ -166,27 +150,18 @@ export function SuccessOverlay({
       if (cancelled || livenessTimedOut || advancedRef.current) {
         return;
       }
-      const conclusionSegments = recommendation
-        ? [...recommendationSegments, ...extraSegments]
-        : [...praise.segments, ...extraSegments];
       if (coordinatedSpeech) {
-        const segments = [...targetSegments, ...conclusionSegments];
-        const targetEndIndex = targetSegments.length - 1;
-        if (targetEndIndex >= 0 && conclusionSegments.length > 0) {
-          segments[targetEndIndex] = { ...segments[targetEndIndex]!, pauseAfterMs: 280 };
-        }
         await interactionMediaCoordinator.play({
           intentId: coordinatedSpeech.intentId,
           source: 'automatic',
           scope: coordinatedSpeech.scope,
           audioClass: 'mandatory',
           settings,
-          units: createInteractionMediaUnits(coordinatedSpeech.scope, segments),
+          units: createInteractionMediaUnits(coordinatedSpeech.scope, [acknowledgement]),
         });
       } else {
-        await speechService.speakSuccessSequence(
-          targetSegments,
-          conclusionSegments,
+        await speechService.speakAcknowledgement(
+          acknowledgement,
           settings,
           {
             scope,
@@ -230,22 +205,15 @@ export function SuccessOverlay({
     advanceOnce,
     beforeSpeech,
     coordinatedSpeech,
-    extraSegments,
-    praise.segments,
-    recommendation,
-    recommendationSegments,
+    acknowledgement,
     scope,
     seed,
     settings,
     soundTiming,
     soundVariant,
-    targetSegments,
     tier,
   ]);
-  const levelUpText = settings.languageMode === 'en'
-    ? LEVEL_UP_SPEECH[0]!.en
-    : LEVEL_UP_SPEECH[0]!.he;
-  const displayText = recommendation ? levelUpText : praise.displayText;
+  const displayText = acknowledgement.text;
   return (
     <div className="success-overlay">
       <button
@@ -263,9 +231,6 @@ export function SuccessOverlay({
       >
         <CelebrationArt variant={celebrationVariant} className="success-card__celebration" />
         <p className="success-card__praise">{displayText}</p>
-        {tier === 'milestone' ? (
-          <p className="success-card__pause">{settings.languageMode === 'en' ? REAL_WORLD_PAUSE_EN : REAL_WORLD_PAUSE_HE}</p>
-        ) : null}
       </div>
     </div>
   );

@@ -18,7 +18,7 @@ describe('progression', () => {
       'puzzle',
       'memory',
       'numberPairs',
-      'sillyAlien',
+      'letterPairs',
       'wordGarden',
     ]);
   });
@@ -203,7 +203,8 @@ describe('progression', () => {
   it('automatically applies adaptive behavior for all current domains', () => {
     for (const domain of DOMAIN_KEYS) {
       let progress = createInitialProgress(false, 1000);
-      const roundsToAdvance = domain === 'numberPairs' ? 1 : domain === 'puzzle' || domain === 'memory' ? 2 : 3;
+      const roundsToAdvance = domain === 'numberPairs' || domain === 'letterPairs' ? 1
+        : domain === 'puzzle' || domain === 'memory' ? 2 : 3;
       let lastUpdate: ReturnType<typeof applyRoundResult> | undefined;
       for (let index = 0; index < roundsToAdvance; index += 1) {
         lastUpdate = applyRoundResult(

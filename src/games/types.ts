@@ -6,7 +6,7 @@ import type {
   ToddlerSettings,
 } from '../domain/types';
 import type { CelebrationVariant } from './celebrationVariants';
-import type { SpeechResult, SpeechSegment, SpeechStatus } from '../services/speech';
+import type { SpeechResult, SpeechStatus } from '../services/speech';
 import type { PraiseTier } from '../content/praise';
 import type { InteractionMediaScope } from '../domain/interactionMedia';
 
@@ -23,7 +23,6 @@ export interface ToddlerGameProps {
 /** State each game keeps to drive the shared SuccessOverlay after a correct round. */
 export interface CelebrationInfo {
   seed: string;
-  targetSegments: SpeechSegment[];
   beforeSpeech?: Promise<SpeechResult>;
   coordinatedSpeech?: {
     intentId: string;
@@ -34,5 +33,4 @@ export interface CelebrationInfo {
   celebrationVariant?: CelebrationVariant;
   soundVariant?: 'standard' | 'memory';
   soundTiming?: 'start' | 'after-speech';
-  followUpSegments?: SpeechSegment[];
 }

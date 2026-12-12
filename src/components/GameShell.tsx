@@ -18,6 +18,7 @@ interface GameShellProps {
   homeLabel: string;
   /** Visually-hidden but screen-reader-announced current task state. */
   liveStatus: string;
+  railCaption?: ReactNode;
   languageMode: LanguageMode;
   successOverlay?: ReactNode;
   retryActive?: boolean;
@@ -43,6 +44,7 @@ export function GameShell({
   replayLabel,
   homeLabel,
   liveStatus,
+  railCaption,
   languageMode,
   successOverlay,
   retryActive = false,
@@ -59,6 +61,7 @@ export function GameShell({
         <button className="rail-button rail-button--home" onClick={onHome} type="button" aria-label={homeLabel}>
           <HomeIconArt className="rail-button__icon" />
         </button>
+        {railCaption}
         {onRepeat ? (
           <button
             className={`rail-button rail-button--replay ${repeatSpeaking ? 'is-speaking' : ''}`}

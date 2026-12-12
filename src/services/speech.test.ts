@@ -575,22 +575,16 @@ describe('SpeechService', () => {
     await expect(stalled).resolves.toMatchObject({ status: 'completed' });
   });
 
-  it('finishes the active target before starting praise without cancellation', async () => {
+  it('does not repeat an answer before the short acknowledgement', async () => {
     const settings = createInitialSettings();
-    const done = service.speakSuccessSequence(
-      [{ text: 'כלב', locale: 'he-IL' }],
-      [{ text: 'כל הכבוד, שון!', locale: 'he-IL' }],
+    const done = service.speakAcknowledgement(
+      { text: 'כָּל הַכָּבוֹד!', locale: 'he-IL' },
       settings,
       { scope: 'game:listening', key: 'success' },
     );
     await flush();
 
-    expect(synthesis.spoken.map((utterance) => utterance.text)).toEqual(['כלב']);
-    expect(synthesis.cancelCount).toBe(0);
-
-    synthesis.finishCurrent();
-    await vi.advanceTimersByTimeAsync(280);
-    expect(synthesis.spoken.map((utterance) => utterance.text)).toEqual(['כלב', 'כל הכבוד, שון!']);
+    expect(synthesis.spoken.map((utterance) => utterance.text)).toEqual(['כָּל הַכָּבוֹד!']);
     expect(synthesis.cancelCount).toBe(0);
 
     synthesis.finishCurrent();
@@ -787,9 +781,8 @@ describe('SpeechService', () => {
     );
     await flush();
 
-    const success = service.speakSuccessSequence(
-      [{ text: 'שני תפוחים', locale: 'he-IL' }],
-      [{ text: 'יופי!', locale: 'he-IL' }],
+    const success = service.speakAcknowledgement(
+      { text: 'יופי!', locale: 'he-IL' },
       settings,
       { scope: 'game:counting', key: 'success' },
     );
@@ -801,11 +794,8 @@ describe('SpeechService', () => {
     synthesis.finishCurrent();
     await expect(retry).resolves.toMatchObject({ status: 'superseded' });
     await flush();
-    expect(synthesis.spoken.map((utterance) => utterance.text)).toEqual(['אחת', 'שני תפוחים']);
+    expect(synthesis.spoken.map((utterance) => utterance.text)).toEqual(['אחת', 'יופי!']);
 
-    synthesis.finishCurrent();
-    await vi.advanceTimersByTimeAsync(300);
-    await flush();
     synthesis.finishCurrent();
     await expect(success).resolves.toMatchObject({ status: 'completed' });
   });
@@ -819,14 +809,12 @@ describe('SpeechService', () => {
         scope: 'game:listening',
         key: 'feedback',
         priority: 'label',
-        staleAfterSuccess: true,
       },
     );
     await flush();
 
-    const success = service.speakSuccessSequence(
-      [{ text: 'כלב', locale: 'he-IL' }],
-      [{ text: 'יופי!', locale: 'he-IL' }],
+    const success = service.speakAcknowledgement(
+      { text: 'יופי!', locale: 'he-IL' },
       settings,
       { scope: 'game:listening', key: 'success' },
     );
@@ -834,10 +822,8 @@ describe('SpeechService', () => {
 
     await expect(feedback).resolves.toMatchObject({ status: 'superseded' });
     expect(synthesis.cancelCount).toBe(1);
-    expect(synthesis.spoken.map((utterance) => utterance.text)).toEqual(['חתול. מצא את הכלב', 'כלב']);
+    expect(synthesis.spoken.map((utterance) => utterance.text)).toEqual(['חתול. מצא את הכלב', 'יופי!']);
 
-    synthesis.finishCurrent();
-    await vi.advanceTimersByTimeAsync(280);
     synthesis.finishCurrent();
     await expect(success).resolves.toMatchObject({ status: 'completed' });
   });

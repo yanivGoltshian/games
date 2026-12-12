@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sean-learning-adventure-v38';
+const CACHE_NAME = 'sean-learning-adventure-v41';
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',
@@ -54,8 +54,20 @@ const APP_SHELL = [
   '/speech/manifest.json?rev=garden-stories-v2',
   '/speech/manifest.json?rev=dot-numbers-v2',
   '/speech/manifest.json?rev=dot-numbers-v3',
+  '/speech/manifest.json?rev=letter-pairs-v1',
+  '/speech/letter-pairs-names-he-v2.json',
+  '/speech/letter-pairs-names-he-v2.mp3',
+  '/speech/short-feedback-v1.json',
+  '/speech/short-feedback-v1.mp3',
+  '/speech/letter-pairs-he-IL-v1.mp3',
+  '/speech/letter-pairs-en-US-v1.mp3',
+  '/speech/letter-pairs-en-GB-v1.mp3',
   '/speech/dot-counting-v1.manifest.json',
   '/speech/dot-counting-v2.manifest.json',
+  '/speech/drawing-house.mp3',
+  '/speech/drawing-snail.mp3',
+  '/speech/drawing-turtle.mp3',
+  '/speech/drawing-balloon.mp3',
   '/speech/dot-counting-he-IL-v1.wav',
   '/speech/dot-numbers-he-IL-v1.mp3',
   '/speech/dot-numbers-he-IL-v2.mp3',
@@ -101,6 +113,12 @@ self.addEventListener('install', (event) => {
         // Keep the lookup URLs used by already-open tabs. New tabs see only
         // the current catalog; old tabs can still finish removed story beats.
         for (const [path, from] of [
+          ['/speech/manifest.json?rev=garden-stories-v1', 'v40'],
+          ['/speech/manifest.json', 'v40'],
+          ['/speech/manifest.json?rev=garden-stories-v1', 'v39'],
+          ['/speech/manifest.json', 'v39'],
+          ['/speech/manifest.json?rev=garden-stories-v1', 'v38'],
+          ['/speech/manifest.json', 'v38'],
           ['/speech/manifest.json?rev=garden-stories-v1', 'v37'],
           ['/speech/manifest.json', 'v37'],
           ['/speech/manifest.json?rev=garden-stories-v1', 'v36'],
@@ -171,13 +189,13 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone));
           return response;
         })
-        .catch(() => caches.match('/index.html')),
+        .catch(() => caches.match('/index.html', { cacheName: CACHE_NAME })),
     );
     return;
   }
 
   event.respondWith(
-    caches.match(request, { ignoreVary: true }).then((cached) => {
+    caches.match(request, { cacheName: CACHE_NAME, ignoreVary: true }).then((cached) => {
       if (cached) {
         return cached;
       }

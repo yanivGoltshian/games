@@ -224,7 +224,6 @@ export function PuzzleGame({
         });
         setCelebration({
           seed: `puzzle-${round.scene.id}-${nextAttempts}`,
-          targetSegments: buildPhraseSegments(round.scene.titleHe, round.scene.titleEn, settings.languageMode, settings.englishVoiceLocale),
           tier: summary.milestone ? 'milestone' : 'standard',
           recommendation: summary.recommendation,
         });

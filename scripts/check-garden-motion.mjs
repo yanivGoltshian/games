@@ -206,7 +206,7 @@ try {
         }
         return { caches: await caches.keys(), hashes, alpha, clips };
       });
-      assert(receipt.caches.includes('sean-learning-adventure-v38'));
+      assert(receipt.caches.includes('sean-learning-adventure-v41'));
       assert.deepEqual(receipt.alpha, [0, 0, 0, 0, 0, 0, 255, 255]);
       assert.equal(receipt.hashes.station, '9a454e7148fe17f82a5798c214f4a932239af503e208b63dc460c9ac5eac10a6');
       assert.equal(receipt.hashes['sean-avatar'], '628e5081c1098ab6aa9a7f28c8a4fdf09aaababf31a95014f3068a4ce86a68b8');

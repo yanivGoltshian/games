@@ -97,7 +97,7 @@ export class RecordedSpeechPlayer implements RecordedSpeechBackend {
     private readonly fetcher: typeof fetch = (...args) => fetch(...args),
     private readonly enabled: () => boolean = shouldUseRecordedSpeech,
     // A cache-first worker for the preceding release may still control this tab.
-    private readonly manifestPath = '/speech/manifest.json?rev=dot-numbers-v3',
+    private readonly manifestPath = '/speech/manifest.json?rev=letter-pairs-v1',
     private readonly validateManifest: RecordedSpeechManifestValidator = (manifest) => manifest,
   ) {}
 
@@ -246,3 +246,9 @@ export class RecordedSpeechPlayer implements RecordedSpeechBackend {
 }
 
 export const recordedSpeechPlayer = new RecordedSpeechPlayer();
+export const letterNamePlayer = new RecordedSpeechPlayer(
+  undefined, undefined, undefined, () => true, '/speech/letter-pairs-names-he-v2.json',
+);
+export const shortFeedbackPlayer = new RecordedSpeechPlayer(
+  undefined, undefined, undefined, () => true, '/speech/short-feedback-v1.json',
+);

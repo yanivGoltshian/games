@@ -9,7 +9,8 @@ import { gardenSegments, type GardenLine } from '../content/wordGarden';
 import { readAppLifecycleState, subscribeAppLifecycle } from '../platform/useAppLifecycle';
 import { soundService } from '../services/sound';
 import type { SpeechSegment } from '../services/speech';
-import { recordedSpeechPlayer } from '../services/recordedSpeech';
+import { recordedSpeechPlayer, shortFeedbackPlayer } from '../services/recordedSpeech';
+import { shortFeedback } from '../content/shortFeedback';
 import { playGardenVoice } from '../services/gardenVoiceMedia';
 import { readGardenVoice } from '../services/gardenVoiceStorage';
 import type { ToddlerGameProps } from './types';
@@ -102,6 +103,7 @@ function quietTurn(signal: AbortSignal, delay = GARDEN_RESPONSE_PAUSE_MS): Promi
 
 function playNarrator(segment: SpeechSegment, volume: number, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return Promise.resolve();
+  const player = segment.feedbackKey ? shortFeedbackPlayer : recordedSpeechPlayer;
   return new Promise((resolve) => {
     let active = true;
     const finish = () => {
@@ -112,13 +114,13 @@ function playNarrator(segment: SpeechSegment, volume: number, signal: AbortSigna
       resolve();
     };
     const stop = () => {
-      recordedSpeechPlayer.cancel();
+      player.cancel();
       finish();
     };
     const timer = setTimeout(stop, GARDEN_CLIP_TIMEOUT_MS);
     signal.addEventListener('abort', stop, { once: true });
-    void recordedSpeechPlayer.play({ text: segment.text, locale: segment.locale, volume, onStart: () => undefined })
-      .then(finish, finish);
+    void player.play({ text: segment.feedbackKey ?? segment.text, locale: segment.locale, volume, onStart: () => undefined })
+      .then(finish, (error: unknown) => { if (!signal.aborted) console.warn('Garden narration unavailable:', error); finish(); });
   });
 }
 
@@ -167,6 +169,7 @@ export function WordGardenGame({ settings, mediaReady, onBack, onCompleteRound }
   const nextButton = useRef<HTMLButtonElement>(null);
   const focusOnChange = useRef(false);
   const pendingWord = useRef<0 | 1 | 2 | null>(null);
+  const acknowledgeNext = useRef(false);
   const contact = useRef<{ id: number; x: number; y: number; cancelled: boolean } | null>(null);
   const [pressed, setPressed] = useState(false);
   const stopTrainSound = useRef<(() => void) | undefined>(undefined);
@@ -221,6 +224,11 @@ export function WordGardenGame({ settings, mediaReady, onBack, onCompleteRound }
     setPhase('question');
     const question = index === 3 ? GARDEN_SENTENCE_QUESTION : sentence.questions[index];
     void (async () => {
+      if (index === 0 && acknowledgeNext.current) {
+        acknowledgeNext.current = false;
+        await playNarrator(shortFeedback('level', settings), settings.soundLevel, signal);
+        if (signal.aborted) return;
+      }
       if (previousWord !== null) await speak(currentWords[previousWord], 'word');
       if (signal.aborted) return;
       if (!(index === 0 && actorCue === 'card') && !(replay && index === 3)) {
@@ -315,6 +323,7 @@ export function WordGardenGame({ settings, mediaReady, onBack, onCompleteRound }
     cancel();
     soundService.playTap(settings);
     step.current = 0;
+    acknowledgeNext.current = voiceEnabled;
     modeled.current = null;
     pendingWord.current = null;
     focusOnChange.current = keyboard;

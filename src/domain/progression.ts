@@ -22,9 +22,13 @@ export const NUMBER_PAIRS_MAX_VALUE = 10;
 const NUMBER_PAIRS_MAX_LEVEL = 8;
 const LEVEL_THRESHOLDS: readonly number[] = [0, 0.42, 0.62];
 
+function isMatchingPairs(domainKey?: DomainKey): boolean {
+  return domainKey === 'numberPairs' || domainKey === 'letterPairs';
+}
+
 export function getDomainMaxLevel(domainKey?: DomainKey): DomainProgress['level'] {
   if (domainKey === 'memory') return MEMORY_MAX_LEVEL;
-  if (domainKey === 'numberPairs') return NUMBER_PAIRS_MAX_LEVEL;
+  if (isMatchingPairs(domainKey)) return NUMBER_PAIRS_MAX_LEVEL;
   return STANDARD_MAX_LEVEL;
 }
 
@@ -135,7 +139,7 @@ export function recommendLevelAdvance(
 ): LevelRecommendation | null {
   if (
     domainKey === 'memory'
-    || domainKey === 'numberPairs'
+    || isMatchingPairs(domainKey)
     || domain.level >= getDomainMaxLevel(domainKey)
     || domain.mastery < LEVEL_THRESHOLDS[domain.level]!
   ) {
@@ -239,8 +243,8 @@ export function applyRoundResult(
     lastPracticedAt: now,
   };
   const memoryStageWins = domainKey === 'memory' ? getMemoryStageWins(domain) : 0;
-  const isPairGame = domainKey === 'memory' || domainKey === 'numberPairs';
-  const wonEnoughPairBoards = domainKey === 'numberPairs' || memoryStageWins === 1;
+  const isPairGame = domainKey === 'memory' || isMatchingPairs(domainKey);
+  const wonEnoughPairBoards = isMatchingPairs(domainKey) || memoryStageWins === 1;
   const recommendation = !success ? null : isPairGame
     ? (domain.level < getDomainMaxLevel(domainKey) && wonEnoughPairBoards
       ? { currentLevel: domain.level, nextLevel: (domain.level + 1) as DomainProgress['level'] }

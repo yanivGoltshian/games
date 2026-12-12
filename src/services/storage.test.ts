@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { applyProgressionChoice, applyRoundResult, createInitialProgress, RECENT_RESULT_LIMIT } from '../domain/progression';
 import { clearProgress, loadProgress, saveProgress, STORAGE_KEY } from './storage';
 import {
-  createDotLayout, createDotTraceState, dotCountForStage, nextUncollectedDotStage, recordDotDrawing, reduceDotTrace,
+  createDotLayout, createDotTraceState, recordDotDrawing, reduceDotTrace,
 } from '../games/connectDotsState';
+import { createDotRun } from '../domain/dotRun';
+import { DOT_DRAWINGS } from '../content/dotDrawings';
 
 class MemoryStorage implements Storage {
   private readonly values = new Map<string, string>();
@@ -33,8 +35,8 @@ class MemoryStorage implements Storage {
   }
 }
 
-function finishDrawing(stage: number) {
-  const dots = Array.from({ length: dotCountForStage(stage) }, (_, index) => ({ x: index * 64, y: 0 }));
+function finishDrawing(stage: number, id: string) {
+  const dots = DOT_DRAWINGS.find(d => d.id === id)!.points.map((_, index) => ({ x: index * 64, y: 0 }));
   const layout = createDotLayout(stage, dots, 24);
   const started = reduceDotTrace(createDotTraceState(stage), {
     type: 'down', isPrimary: true, pointerId: 1, at: dots[0]!,
@@ -43,6 +45,42 @@ function finishDrawing(stage: number) {
 }
 
 describe('progress storage', () => {
+  it.each([undefined, 10])('retires Alien without transferring its milestones or losing previous awards (total=%s)', (totalStars) => {
+    const storage = new MemoryStorage();
+    const stickers = ['fish', 'airplane-cloud'];
+    storage.setItem(STORAGE_KEY, JSON.stringify({
+      version: 6, totalStars, settings: { languageMode: 'bilingual' },
+      domains: {
+        sillyAlien: { stars: 4, completedRounds: 4, level: 2 },
+        numberPairs: { stars: 3, attempts: 3, successes: 3, level: 3 },
+        sorting: { stars: 1, level: 2 },
+      },
+      ...(totalStars === undefined ? { dotStickers: stickers } : {}),
+    }));
+    storage.setItem(`${STORAGE_KEY}:dot-stickers:v1`, JSON.stringify({ surplus: 2, ids: stickers }));
+    const loaded = loadProgress(false, storage);
+    expect(loaded.totalStars).toBe(10);
+    expect(loaded.dotStickers).toEqual(stickers);
+    expect(loaded.domains).not.toHaveProperty('sillyAlien');
+    expect(loaded.domains.letterPairs).toEqual(createInitialProgress().domains.letterPairs);
+    const run = createDotRun(loaded.dotStickers);
+    expect(run.completed).toBe(1);
+    const next = run.order[run.completed]!;
+    let updated = recordDotDrawing({ ...loaded, dotRun: run }, finishDrawing(2, next), next, run.id);
+    expect(updated.dotStickerPoints).toBe(12 + DOT_DRAWINGS.find(drawing => drawing.id === next)!.points.length);
+    for (let win = 0; win < 9; win++) {
+      updated = applyRoundResult(updated, 'letterPairs', { attempts: 2, concepts: ['letter-א', 'letter-ב'] }).progress;
+    }
+    saveProgress(updated, storage);
+    const restored = loadProgress(false, storage);
+    expect(restored).toMatchObject({
+      totalStars: 20, settings: loaded.settings, dotStickers: [...stickers, next],
+      dotRun: { ...run, completed: 2 }, dotStickerPoints: updated.dotStickerPoints,
+      domains: { numberPairs: loaded.domains.numberPairs, sorting: loaded.domains.sorting,
+        letterPairs: { stars: 9, level: 8, highestLevel: 8, completedRounds: 9 } },
+    });
+  });
+
   it('adds one sticker and star on first completion, not on restart, replay, duplicate callback or skipped stage', () => {
     const storage = new MemoryStorage();
     const older = applyRoundResult(createInitialProgress(), 'counting', { attempts: 1, concepts: ['apple'] }).progress;
@@ -50,41 +88,51 @@ describe('progress storage', () => {
     delete legacy.dotStickers;
     storage.setItem(STORAGE_KEY, JSON.stringify(legacy));
     const profile = loadProgress(false, storage);
+    profile.dotRun = createDotRun([]);
+    const run = profile.dotRun;
+    const [first, second] = [run.order[0]!, run.order[1]!];
     expect(profile.dotStickers).toEqual([]);
     expect(profile.domains.counting).toEqual(older.domains.counting);
-    expect(recordDotDrawing(profile, createDotTraceState(), 'fish')).toBe(profile);
-    const later = finishDrawing(2);
-    expect(recordDotDrawing(profile, later, 'sailboat')).toBe(profile);
+    expect(recordDotDrawing(profile, createDotTraceState(), first, run.id)).toBe(profile);
+    const later = finishDrawing(2, second);
+    expect(recordDotDrawing(profile, later, second, run.id)).toBe(profile);
 
-    const fish = finishDrawing(1);
-    const earned = recordDotDrawing(profile, fish, 'fish');
-    expect(recordDotDrawing(earned, fish, 'fish')).toBe(earned);
-    expect(earned.dotStickers).toEqual(['fish']);
+    const win = finishDrawing(1, first);
+    const earned = recordDotDrawing(profile, win, first, run.id);
+    expect(recordDotDrawing(earned, win, first, run.id)).toBe(earned);
+    expect(earned.dotStickers).toEqual([first]);
     expect(earned.totalStars).toBe(2);
     saveProgress(earned, storage);
 
     const reentered = loadProgress(false, storage);
-    expect(nextUncollectedDotStage(reentered)).toBe(2);
-    expect(recordDotDrawing(reentered, finishDrawing(1), 'fish')).toBe(reentered);
-    expect(recordDotDrawing(reentered, finishDrawing(1), 'other-drawing')).toBe(reentered);
-    expect(recordDotDrawing(reentered, later, 'fish')).toBe(reentered);
-    saveProgress(recordDotDrawing(reentered, later, 'sailboat'), storage);
+    expect(reentered.dotRun).toEqual({ ...run, completed: 1 });
+    expect(recordDotDrawing(reentered, win, first, run.id)).toBe(reentered);
+    expect(recordDotDrawing(reentered, later, 'other-drawing', run.id)).toBe(reentered);
+    expect(recordDotDrawing(reentered, later, first, run.id)).toBe(reentered);
+    saveProgress(recordDotDrawing(reentered, later, second, run.id), storage);
     const restored = loadProgress(false, storage);
-    expect(restored.dotStickers).toEqual(['fish', 'sailboat']);
+    expect(restored.dotStickers).toEqual([first, second]);
     expect(restored.totalStars).toBe(3);
     expect(restored.domains).toEqual(profile.domains);
     expect(restored.settings).toEqual(profile.settings);
+    const restarted = { ...restored, dotRun: { ...run, completed: 0, id: 'new-run' } };
+    expect(recordDotDrawing(restarted, win, first, run.id)).toBe(restarted);
+    const again = recordDotDrawing(restarted, win, first, restarted.dotRun.id);
+    expect(again).toEqual({ ...restarted, updatedAt: again.updatedAt, dotRun: { ...restarted.dotRun, completed: 1 } });
   });
 
   it('keeps stickers after an older tab rewrites the profile but never resurrects them after reset', () => {
     const storage = new MemoryStorage();
-    const earned = recordDotDrawing(createInitialProgress(), finishDrawing(1), 'fish');
+    const initial = { ...createInitialProgress(), dotRun: { ...createDotRun(['fish']), completed: 0 } };
+    const earned = recordDotDrawing(initial, finishDrawing(1, 'fish'), 'fish', initial.dotRun.id);
     saveProgress(earned, storage);
     const puzzleWin = { attempts: 1, concepts: ['dog'] };
     const afterPuzzle = applyRoundResult(loadProgress(false, storage), 'puzzle', puzzleWin).progress;
     expect(afterPuzzle.dotStickers).toEqual(['fish']);
     const legacy = JSON.parse(JSON.stringify(afterPuzzle));
     delete legacy.dotStickers;
+    delete legacy.dotRun;
+    delete legacy.dotStickerPoints;
     storage.setItem(STORAGE_KEY, JSON.stringify(legacy));
     expect(loadProgress(false, storage)).toMatchObject({
       dotStickers: ['fish'], totalStars: 2, domains: { puzzle: { stars: 1 } },

@@ -44,9 +44,9 @@ const objects = {
   tractor: [0, .18, .34, .49, .63, .76].flatMap(at => [
     layer(at, .112, 149, 78, .087, 'wood'), layer(at + .025, .04, 850, 300, .062, 'air'),
   ]),
-  house: [
-    layer(0, .10, 161, 98, .071, 'wood'), layer(.15, .10, 163, 98, .069, 'wood'),
-    layer(.31, .23, 659, 659, .049), layer(.52, .33, 523, 523, .053),
+  lion: [
+    layer(0, .23, 90, 156, .062, 'reed', 25), layer(.16, .68, 156, 63, .087, 'reed', 22),
+    layer(.05, .72, 1540, 360, .081, 'air', 21), layer(.70, .29, 840, 240, .045, 'air'),
   ],
   elephant: [
     layer(0, .24, 226, 510, .069, 'reed'), layer(.215, .44, 510, 305, .074, 'reed', 8),
@@ -75,7 +75,8 @@ const objects = {
   ],
 } satisfies Record<string, Layer[]>;
 
-export type DotSoundObject = keyof typeof objects;
+const nouns = { house: true, snail: true, turtle: true, balloon: true } as const;
+export type DotSoundObject = keyof typeof objects | keyof typeof nouns;
 
 const cues = {
   ...objects,
@@ -133,7 +134,7 @@ function renderCue(context: AudioContext, cue: Cue): AudioBuffer {
 export class ConnectDotsAudio {
   private context: AudioContext | null = null;
   private mix: GainNode | null = null;
-  private readonly buffers = new Map<Cue, AudioBuffer>();
+  private readonly buffers = new Map<Cue | DotSoundObject, AudioBuffer>();
   private readonly tracks = new Map<Channel, AudioBufferSourceNode>();
   private musicWanted = false;
   private speaking = false;
@@ -178,7 +179,17 @@ export class ConnectDotsAudio {
     else this.clearTracks();
   };
 
-  private play(channel: Channel, cue: Cue, delay = 0, onEnded?: () => void): number {
+  async prepareObject(object: DotSoundObject): Promise<void> {
+    if (!(object in nouns) || this.buffers.has(object) || this.disposed || !this.volume) return;
+    const context = getSharedAudioContext();
+    if (!context) return;
+    const response = await fetch(`/speech/drawing-${object}.mp3`, { signal: AbortSignal.timeout(3500) });
+    if (!response.ok) throw new Error(`Drawing word ${object}: HTTP ${response.status}`);
+    const buffer = await context.decodeAudioData(await response.arrayBuffer());
+    if (!this.disposed) this.buffers.set(object, buffer);
+  }
+
+  private play(channel: Channel, cue: Cue | DotSoundObject): number {
     if (this.disposed || !this.foreground || !this.volume) return 0;
     const context = this.context ?? getSharedAudioContext();
     if (!context) return 0;
@@ -192,7 +203,8 @@ export class ConnectDotsAudio {
       this.mix.gain.value = this.targetGain;
       this.mix.connect(context.destination);
     }
-    const buffer = this.buffers.get(cue) ?? renderCue(context, cue);
+    const buffer = this.buffers.get(cue) ?? (Object.hasOwn(cues, cue) ? renderCue(context, cue as Cue) : null);
+    if (!buffer) return 0;
     this.buffers.set(cue, buffer);
     this.stopTrack(channel);
     const source = context.createBufferSource();
@@ -202,10 +214,9 @@ export class ConnectDotsAudio {
     source.onended = () => {
       if (this.tracks.get(channel) === source) this.tracks.delete(channel);
       source.disconnect();
-      onEnded?.();
     };
     this.tracks.set(channel, source);
-    source.start(context.currentTime + delay);
+    source.start(context.currentTime);
     return buffer.duration;
   }
 
@@ -244,7 +255,7 @@ export class ConnectDotsAudio {
     this.stopTrack('music');
   }
 
-  playObject(object: DotSoundObject, delay = 0, onEnded?: () => void): void { this.play('object', object, delay, onEnded); }
+  playObject(object: DotSoundObject): number { return this.play('object', object); }
   playSuccess(): number { return this.play('success', 'success'); }
 
   // Direct offline sprite playback doesn't publish SpeechService status.

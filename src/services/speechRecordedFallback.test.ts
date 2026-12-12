@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialSettings } from '../domain/progression';
-import { SILLY_ALIEN_PROMPT } from '../content/sillyAlien';
+import { HEBREW_LETTERS } from '../content/letterPairs';
+import { letterNamePlayer, shortFeedbackPlayer } from './recordedSpeech';
 import type {
   RecordedSpeechBackend,
   RecordedSpeechPlayOptions,
 } from './recordedSpeech';
-import { buildPersonalizedPhraseSegments, SpeechService } from './speech';
+import { buildLocalizedSegments, buildPersonalizedPhraseSegments, SpeechService } from './speech';
 
 class FakeRecordedSpeech implements RecordedSpeechBackend {
   readonly played: RecordedSpeechPlayOptions[] = [];
@@ -95,6 +96,50 @@ describe('SpeechService recorded fallback', () => {
 
     backend.complete();
     await expect(done).resolves.toMatchObject({ status: 'completed' });
+  });
+
+  it('uses a distinct glyph recording on every platform and does not treat the letter Bet as house', async () => {
+    const names = vi.spyOn(letterNamePlayer, 'play').mockResolvedValue();
+    const feedback = vi.spyOn(shortFeedbackPlayer, 'play').mockResolvedValue();
+    backend.isEnabled = () => false;
+    const settings = createInitialSettings();
+    try {
+      service.unlock(settings, true);
+      for (const mode of ['he', 'en', 'bilingual'] as const) {
+        const segments = buildLocalizedSegments(HEBREW_LETTERS, mode, 'en-GB');
+        expect(segments.map(s => s.text)).toEqual(HEBREW_LETTERS.map(l => l.he));
+        expect(segments.every(s => s.locale === 'he-IL')).toBe(true);
+        await expect(service.speakSegments(segments, settings)).resolves.toMatchObject({ status: 'completed' });
+        expect(names.mock.calls.splice(0).map(([o]) => o.text)).toEqual(HEBREW_LETTERS.map(l => l.glyph));
+      }
+      await service.speakSegments([{ text: 'כָּל הַכָּבוֹד!', feedbackKey: 'win', locale: 'he-IL' }], settings);
+      expect(feedback).toHaveBeenCalledWith(expect.objectContaining({ text: 'win', locale: 'he-IL' }));
+      expect(backend.played).toEqual([]);
+      const house = service.speakSegments([{ text: 'בַּיִת', locale: 'he-IL' }], settings);
+      await flush();
+      expect(backend.played.map(c => c.text)).toEqual(['בַּיִת']);
+      expect(names).not.toHaveBeenCalled();
+      backend.complete();
+      await house;
+    } finally {
+      names.mockRestore();
+      feedback.mockRestore();
+    }
+  });
+
+  it('does not fall back to a general voice for a missing letter or play an acknowledgement on mute', async () => {
+    const names = vi.spyOn(letterNamePlayer, 'play').mockRejectedValue(new Error('Missing local name'));
+    const feedback = vi.spyOn(shortFeedbackPlayer, 'play').mockResolvedValue();
+    const settings = createInitialSettings();
+    try {
+      service.unlock(settings, true);
+      await expect(service.speakSegments(buildLocalizedSegments([HEBREW_LETTERS[0]!], 'en', 'en-US'), settings))
+        .resolves.toMatchObject({ status: 'error' });
+      await expect(service.speakAcknowledgement({ text: 'Well done!', locale: 'en-US', feedbackKey: 'win' }, { ...settings, quietMode: true }))
+        .resolves.toMatchObject({ status: 'skipped' });
+      expect(feedback).not.toHaveBeenCalled();
+      expect(backend.played).toEqual([]);
+    } finally { names.mockRestore(); feedback.mockRestore(); }
   });
 
   it('keeps model then encouragement serialized without Web Speech or cancellation', async () => {
@@ -207,15 +252,14 @@ describe('SpeechService recorded fallback', () => {
     await expect(done).resolves.toMatchObject({ status: 'completed' });
   });
 
-  it('skips unrecorded Silly Alien fragments and plays one safe generic prompt', async () => {
+  it('skips live-only fragments while still playing the recorded instruction', async () => {
     const settings = {
       ...createInitialSettings(),
       childName: 'נוֹעָה',
     };
     const segments = [
-      { text: 'אוי, התבלבלתי!', locale: 'he-IL' as const, recordedText: null },
-      { text: 'פוח', locale: 'he-IL' as const, recordedText: null },
-      ...buildPersonalizedPhraseSegments(SILLY_ALIEN_PROMPT, settings),
+      { text: settings.childName, locale: 'he-IL' as const, recordedText: null },
+      { text: 'לחץ על הזוגות', locale: 'he-IL' as const },
     ];
 
     service.unlock(settings);
@@ -223,11 +267,7 @@ describe('SpeechService recorded fallback', () => {
     const done = service.speakSegments(segments, settings);
     await flush();
 
-    expect(segments.at(-1)).toMatchObject({
-      text: 'נוֹעָה, תגיד לו איך אומרים:',
-      recordedText: 'בוא נמשיך.',
-    });
-    expect(backend.played.map((item) => item.text)).toEqual(['בוא נמשיך.']);
+    expect(backend.played.map((item) => item.text)).toEqual(['לחץ על הזוגות']);
 
     backend.complete();
     await expect(done).resolves.toMatchObject({ status: 'completed' });

@@ -33,7 +33,6 @@ export function RoundSuccessOverlay({
       settings={settings}
       scope={scope}
       seed={celebration.seed}
-      targetSegments={celebration.targetSegments}
       {...(celebration.beforeSpeech ? { beforeSpeech: celebration.beforeSpeech } : {})}
       {...(celebration.coordinatedSpeech
         ? { coordinatedSpeech: celebration.coordinatedSpeech }
@@ -45,9 +44,6 @@ export function RoundSuccessOverlay({
         : {})}
       {...(celebration.soundVariant ? { soundVariant: celebration.soundVariant } : {})}
       {...(celebration.soundTiming ? { soundTiming: celebration.soundTiming } : {})}
-      {...(celebration.followUpSegments
-        ? { followUpSegments: celebration.followUpSegments }
-        : {})}
       onAdvance={() => finish()}
     />
   );

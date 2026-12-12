@@ -8,6 +8,7 @@ import {
 } from './progression';
 import { normalizeChildName } from './childName';
 import { readDotStickers } from './dotStickers';
+import { readDotRun } from './dotRun';
 import { DEFAULT_ENGLISH_VOICE_LOCALE } from './narrationVoice';
 import type {
   AppProgress,
@@ -28,6 +29,11 @@ function asNumber(value: unknown, fallback: number): number {
 
 function sanitizeTotalStars(value: unknown, domainStars: number): number {
   return Math.max(domainStars, 0, Math.ceil(asNumber(value, domainStars)));
+}
+
+export function retiredAlienStars(domains: unknown): number {
+  const alien = isRecord(domains) ? domains.sillyAlien : undefined;
+  return isRecord(alien) ? Math.max(0, Math.round(asNumber(alien.stars, 0))) : 0;
 }
 
 function clampLevel(
@@ -225,12 +231,16 @@ export function migrateStoredProgress(
     const domains = sanitizeDomains(raw.domains, base.domains);
     const domainStars = Object.values(domains).reduce((sum, domain) => sum + domain.stars, 0);
     const dotStickers = readDotStickers(raw.dotStickers);
+    const dotRun = readDotRun(raw.dotRun);
 
     return {
       version: STORAGE_SCHEMA_VERSION,
       updatedAt: Math.max(0, Math.round(asNumber(raw.updatedAt, now))),
-      totalStars: sanitizeTotalStars(raw.totalStars, domainStars + dotStickers.length),
+      totalStars: sanitizeTotalStars(raw.totalStars, domainStars + dotStickers.length + retiredAlienStars(raw.domains)),
       dotStickers,
+      ...(dotRun && { dotRun }),
+      ...(typeof raw.dotStickerPoints === 'number' && Number.isSafeInteger(raw.dotStickerPoints)
+        && raw.dotStickerPoints >= 0 && { dotStickerPoints: raw.dotStickerPoints }),
       settings,
       domains,
     };
@@ -244,7 +254,7 @@ export function migrateStoredProgress(
   return {
     version: STORAGE_SCHEMA_VERSION,
     updatedAt: Math.max(0, Math.round(asNumber(raw.updatedAt, now))),
-    totalStars: sanitizeTotalStars(raw.totalStars, domainStars),
+    totalStars: sanitizeTotalStars(raw.totalStars, domainStars + retiredAlienStars(legacyDomainSource)),
     dotStickers: [],
     settings,
     domains,

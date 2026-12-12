@@ -10600,6 +10600,351 @@
       "src": "/speech/dot-numbers-he-IL-v3.mp3",
       "offset": 57.999664,
       "duration": 1.88
+    },
+    "he-IL\u0000האות אלף": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 0,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות בית": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 2,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות גימל": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 4,
+      "duration": 1.879958
+    },
+    "he-IL\u0000האות דלת": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 5.999958,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות הא": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 7.999958,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות וו": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 9.999958,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות זין": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 11.999958,
+      "duration": 1.879958
+    },
+    "he-IL\u0000האות חית": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 13.999917,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות טית": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 15.999917,
+      "duration": 1.879958
+    },
+    "he-IL\u0000האות יוד": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 17.999875,
+      "duration": 1.879958
+    },
+    "he-IL\u0000האות כף": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 19.999833,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות למד": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 21.999833,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות מם": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 23.999833,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות נון": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 25.999833,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות סמך": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 27.999833,
+      "duration": 1.879958
+    },
+    "he-IL\u0000האות עין": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 29.999792,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות פא": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 31.999792,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות צדי": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 33.999792,
+      "duration": 1.879958
+    },
+    "he-IL\u0000האות קוף": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 35.99975,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות ריש": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 37.99975,
+      "duration": 1.879958
+    },
+    "he-IL\u0000האות שין": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 39.999708,
+      "duration": 1.88
+    },
+    "he-IL\u0000האות תו": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 41.999708,
+      "duration": 1.88
+    },
+    "he-IL\u0000עכשיו יותר אותיות": {
+      "src": "/speech/letter-pairs-he-IL-v1.mp3",
+      "offset": 43.999708,
+      "duration": 1.88
+    },
+    "en-US\u0000Alef": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 0,
+      "duration": 1.88
+    },
+    "en-US\u0000Bet": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 2,
+      "duration": 0.594792
+    },
+    "en-US\u0000Gimel": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 2.714792,
+      "duration": 0.8375
+    },
+    "en-US\u0000Dalet": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 3.672292,
+      "duration": 0.787458
+    },
+    "en-US\u0000He": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 4.57975,
+      "duration": 0.601333
+    },
+    "en-US\u0000Vav": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 5.301083,
+      "duration": 0.723875
+    },
+    "en-US\u0000Zayin": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 6.144958,
+      "duration": 0.826542
+    },
+    "en-US\u0000Het": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 7.0915,
+      "duration": 0.609625
+    },
+    "en-US\u0000Tet": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 7.821125,
+      "duration": 0.638458
+    },
+    "en-US\u0000Yod": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 8.579583,
+      "duration": 0.765625
+    },
+    "en-US\u0000Kaf": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 9.465208,
+      "duration": 0.74425
+    },
+    "en-US\u0000Lamed": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 10.329458,
+      "duration": 1.88
+    },
+    "en-US\u0000Mem": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 12.329458,
+      "duration": 0.649167
+    },
+    "en-US\u0000Nun": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 13.098625,
+      "duration": 0.689917
+    },
+    "en-US\u0000Samekh": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 13.908542,
+      "duration": 1.88
+    },
+    "en-US\u0000Ayin": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 15.908542,
+      "duration": 0.676833
+    },
+    "en-US\u0000Pe": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 16.705375,
+      "duration": 0.618792
+    },
+    "en-US\u0000Tsadi": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 17.444167,
+      "duration": 0.842917
+    },
+    "en-US\u0000Qof": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 18.407083,
+      "duration": 0.757167
+    },
+    "en-US\u0000Resh": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 19.28425,
+      "duration": 0.765417
+    },
+    "en-US\u0000Shin": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 20.169667,
+      "duration": 0.748208
+    },
+    "en-US\u0000Tav": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 21.037875,
+      "duration": 0.74425
+    },
+    "en-US\u0000Now more letters": {
+      "src": "/speech/letter-pairs-en-US-v1.mp3",
+      "offset": 21.902125,
+      "duration": 1.88
+    },
+    "en-GB\u0000Alef": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 0,
+      "duration": 0.8525
+    },
+    "en-GB\u0000Bet": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 0.9725,
+      "duration": 0.685708
+    },
+    "en-GB\u0000Gimel": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 1.778208,
+      "duration": 0.774083
+    },
+    "en-GB\u0000Dalet": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 2.672292,
+      "duration": 1.88
+    },
+    "en-GB\u0000He": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 4.672292,
+      "duration": 0.594833
+    },
+    "en-GB\u0000Vav": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 5.387125,
+      "duration": 0.628
+    },
+    "en-GB\u0000Zayin": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 6.135125,
+      "duration": 0.785125
+    },
+    "en-GB\u0000Het": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 7.04025,
+      "duration": 0.672
+    },
+    "en-GB\u0000Tet": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 7.83225,
+      "duration": 0.712708
+    },
+    "en-GB\u0000Yod": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 8.664958,
+      "duration": 0.635542
+    },
+    "en-GB\u0000Kaf": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 9.4205,
+      "duration": 0.682125
+    },
+    "en-GB\u0000Lamed": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 10.222625,
+      "duration": 0.826042
+    },
+    "en-GB\u0000Mem": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 11.168667,
+      "duration": 0.635542
+    },
+    "en-GB\u0000Nun": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 11.924208,
+      "duration": 0.689917
+    },
+    "en-GB\u0000Samekh": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 12.734125,
+      "duration": 1.88
+    },
+    "en-GB\u0000Ayin": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 14.734125,
+      "duration": 0.690083
+    },
+    "en-GB\u0000Pe": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 15.544208,
+      "duration": 0.601042
+    },
+    "en-GB\u0000Tsadi": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 16.26525,
+      "duration": 1.88
+    },
+    "en-GB\u0000Qof": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 18.26525,
+      "duration": 0.708208
+    },
+    "en-GB\u0000Resh": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 19.093458,
+      "duration": 0.726333
+    },
+    "en-GB\u0000Shin": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 19.939792,
+      "duration": 0.730667
+    },
+    "en-GB\u0000Tav": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 20.790458,
+      "duration": 0.671167
+    },
+    "en-GB\u0000Now more letters": {
+      "src": "/speech/letter-pairs-en-GB-v1.mp3",
+      "offset": 21.581625,
+      "duration": 1.88
     }
   }
 }

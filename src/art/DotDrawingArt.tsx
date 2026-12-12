@@ -1,10 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { DOT_DRAWINGS, DOT_PAPER, DOT_WEATHER_PATHS, type DotDrawingId, type DotOrnament, type DotSoundId } from '../content/dotDrawings';
+import { DOT_ARCHIVED_STICKERS, DOT_DRAWINGS, DOT_PAPER, DOT_WEATHER_PATHS, type DotDrawingId, type DotOrnament, type DotSoundId, type DotStickerId } from '../content/dotDrawings';
 import { useArtIds } from './a11y';
 import './dotDrawingArt.css';
 
-type Props = { id: DotDrawingId; mode: 'hint' | 'reveal' | 'sticker'; reducedMotion?: boolean };
-type Paint = { body: string; accent: string; ink: string; outline: string; clip: string; ornaments: readonly DotOrnament[] };
+type Props = ({ id: DotDrawingId; mode: 'hint' | 'reveal' | 'sticker' } | { id: DotStickerId; mode: 'sticker' }) & { reducedMotion?: boolean };
+type Paint = { body: string; accent: string; ink: string; outline: string; clip: string; ornaments: readonly DotOrnament[]; archived: boolean };
 const paints = {
   fish: ['#ffdc75', '#ff9e43', '#e46e46', '#ce6442'],
   sailboat: ['#fff0c1', '#ffcf7e', '#eaa769', '#655069'],
@@ -20,6 +20,10 @@ const paints = {
   train: ['#a4e1d7', '#64b9b8', '#448e9e', '#3d6175'],
   spaceship: ['#fff0d3', '#f6d5aa', '#d6ad98', '#6c5871'],
   weather: ['#d3eef0', '#92c9dc', '#73a6c1', '#467587'],
+  lion: ['#f8cb78', '#e79154', '#ca6948', '#915642'],
+  snail: ['#e7e8a4', '#bdd48e', '#81b38a', '#536e58'],
+  turtle: ['#c5df96', '#8cc58c', '#66a590', '#456e68'],
+  balloon: ['#ffda9d', '#f7a173', '#e77b68', '#865969'],
 } satisfies Record<DotSoundId, [string, string, string, string]>;
 
 function Part({ name, children, motion = 'swing', pivot = '0px 0px', amount = 12, duration = 580, times = 3 }:
@@ -52,7 +56,7 @@ function Details({ p, place }: { p: Paint; place: DotOrnament['place'] }) {
     <path key={o.path} d={o.path} fill={o.fill} stroke={o.ink} strokeWidth={1.2} />);
 }
 
-function CompanionMarks({ id }: { id: DotDrawingId }) {
+function CompanionMarks({ id }: { id: DotStickerId }) {
   switch (id) {
     case 'fish-shell': return <g>
       <Line d="M27 91 Q23 82 18 78 M29 90 Q28 78 30 73 M31 90 Q34 82 40 77" ink="#ca7776" w={1.1} />
@@ -91,11 +95,10 @@ function Wheel({ x, y, r, warm = false }: { x: number; y: number; r: number; war
   </g>;
 }
 
-const duckFront = 'M87 30 C83 18 90 8 103 10 Q117 10 119 23 Q125 30 115 35 C105 41 125 43 116 59';
 const duckWing = 'M88 51 C80 43 63 48 52 59 Q46 65 39 66 Q43 72 52 71 Q49 76 60 74 Q81 76 88 60 Q92 55 88 51Z';
 const duckBill = 'M113 23 Q119 21 124 26 Q131 30 138 27 Q140 34 130 37 Q119 39 113 34 Q110 29 113 23Z';
-function DuckFeet({ hint }: { hint?: boolean }) {
-  return <g fill={hint ? 'none' : '#ee9c54'} stroke={hint ? 'currentColor' : '#ad7443'} strokeWidth={1.5}>
+function DuckFeet() {
+  return <g fill="#ee9c54" stroke="#ad7443" strokeWidth={1.5}>
     <Part name="far-paddle" pivot="85px 77px" amount={-20} duration={660}>
       <path d="M85 76 L86 86 Q94 86 100 90 L93 91 L90 94 L80 90 L78 79" />
     </Part>
@@ -112,29 +115,58 @@ const cloudEyes = (x: number, y: number, gap: number) => <g>
   <Line d={`M${x + 4} ${y + 3} q3 3 6 0`} ink="#436675" w={1} />
 </g>;
 
+const lionFace = 'M46 46 Q45 34 56 33 Q64 24 80 28 Q97 24 105 33 Q118 36 114 50 Q119 68 96 76 Q80 91 64 76 Q44 67 46 46Z';
+const lionMuzzle = 'M63 63 Q62 55 74 53 Q81 51 84 54 Q98 53 98 62 Q97 70 88 69 Q83 69 80 65 Q75 71 68 68 Q63 67 63 63Z';
+const snailShell = 'M40 65 Q32 46 45 30 Q58 13 78 18 Q101 20 104 46 Q105 57 100 64 Q75 79 48 70Z';
+const spiral = 'M51 62 C39 45 53 24 73 26 C93 27 100 46 88 57 C77 70 57 61 57 48 C57 36 74 32 80 42 C86 52 72 57 69 49';
+const stalks = 'M122 47 Q121 39 116 33 M132 45 Q135 35 140 32';
+const turtleShell = 'M29 59 Q31 40 47 29 Q64 17 83 23 Q106 28 114 52 L118 61 Q78 82 29 65Z';
+const plates = 'M33 53 Q66 70 111 53 M40 42 L54 43 L64 32 L61 24 M54 43 L55 58 M64 32 L81 33 L87 25 M81 33 L90 44 L108 42 M90 44 L87 58';
+const balloonPanels = 'M78 10 C52 22 51 45 72 71 M82 10 C108 24 109 45 88 71';
+const balloonBasket = 'M68 79 Q80 81 92 79 L90 91 Q80 94 70 91Z';
+const houseDoor = 'M70 92 V70 Q70 58 80 58 Q90 58 90 70 V92Z';
+
 function Clues({ subject }: { subject: DotSoundId }) {
   switch (subject) {
-    case 'fish': return <><Eye x={114} y={50} /><path d="M126 57 q2 3 6 0 M91 56 Q79 52 72 65 Q83 66 91 56Z" /></>;
+    case 'fish': return <><Eye x={114} y={46} r={3.5} /><path d="M127 55 q4 5 10 0 M92 55 Q76 48 66 66 Q80 74 92 59Z M22 37 L39 46 M21 68 L39 58" /></>;
     case 'sailboat': return <><path d="M76 25 V65 M28 69 L136 69 M67 40 L44 62 L67 62" /><circle cx="72" cy="79" r="3" /><circle cx="90" cy="79" r="3" /></>;
-    case 'duck': return <><DuckFeet hint /><path d={duckFront} /><path d={duckBill} /><path d={duckWing} /><Eye x={104} y={22} /><path d="M117 31 Q127 34 134 31" /></>;
+    case 'duck': return <><path d={duckWing} /><Eye x={104} y={22} /><path d="M116 25 Q110 30 117 35 Q127 37 135 32" /></>;
     case 'teddy': return <><Eye x={60} y={38} /><Eye x={94} y={38} /><path d="M70 46 Q76 42 82 46 Q79 53 76 52 Q72 51 70 46Z M76 52 q-3 6 -8 2 M76 52 q3 6 8 2 M63 71 q12 9 25 0" /></>;
     case 'airplane': return <><path d="M109 46 Q119 42 130 46 L135 50 L111 51Z M66 52 L80 52" /><circle cx="94" cy="49" r="2" /></>;
     case 'butterfly': return <><path d="M77 46 q-2 -13 -10 -14 M83 46 q2 -13 10 -14 M58 36 Q49 22 37 25 Q32 35 58 36Z M102 36 Q111 22 123 25 Q128 35 102 36Z" /><ellipse cx="80" cy="52" rx="3" ry="12" /></>;
     case 'car': return <><path d="M52 43 Q61 28 75 28 L79 28 L79 43Z M85 28 Q100 27 109 42 L85 43Z" /><circle cx="42" cy="72" r="6" /><circle cx="116" cy="72" r="6" /></>;
     case 'tractor': return <><path d="M44 21 H74 L80 43 H40Z M118 52 v9 M124 52 v9 M130 52 v9" /><circle cx="43" cy="69" r="10" /><circle cx="126" cy="74" r="6" /></>;
-    case 'house': return <><path d="M30 50 L65 24 L118 58 M41 62 h15 v15 H41Z M41 69 h15 M48 62 v15" /><circle cx="75" cy="40" r="4" /></>;
+    case 'house': return <><path d="M31 49 H129 M43 60 h15 v16 H43Z M43 68 h15 M50 60 v16 M102 60 h15 v16 h-15Z M102 68 h15 M109 60 v16" /><path d={houseDoor} /><circle cx="80" cy="35" r="5" /></>;
     case 'elephant': return <><path d="M89 25 C60 17 61 54 80 61 Q94 58 94 40 M112 48 q6 4 9 1" /><Eye x={106} y={35} r={2.8} /></>;
     case 'dinosaur': return <><Eye x={103} y={24} r={3.5} /><path d={dinoMouth} /><path d="M116 36 l2 4 3 -3 M127 38 l2 4 3 -5" /><path d={dinoArm} /><ellipse cx="73" cy="56" rx="4" ry="2.6" /><ellipse cx="62" cy="64" rx="3" ry="2" /></>;
-    case 'train': return <><path d="M70 25 h14 v16 H70Z M21 41 h19 v9 H21Z M103 50 h23 M101 57 h25" /><circle cx="31" cy="70" r="5" /><circle cx="75" cy="70" r="5" /><circle cx="118" cy="70" r="5" /></>;
+    case 'train': return <><path d="M31 28 H58 V48 H31Z M43 28 V48 M72 49 H97 M74 55 H96 M26 63 H133" /><circle cx="46" cy="71" r="9" /><circle cx="117" cy="71" r="9" /></>;
     case 'spaceship': return <><circle cx="80" cy="45" r="10" /><path d="M72 42 q2 -5 7 -5 M56 71 q22 8 48 0 M71 81 h17" /></>;
+    case 'lion': return <><path d={lionFace} /><path d={lionMuzzle} /><path d="M74 54 Q80 51 86 54 L80 60Z M80 59 v6 M66 60 l-10 -2 M94 60 l10 -2" /><Eye x={64} y={46} /><Eye x={96} y={46} /></>;
+    case 'snail': return <><path d={spiral} /><path d="M41 65 Q68 82 101 64 M134 60 q5 4 9 -1" /><path d={stalks} /><Eye x={116} y={32} r={2.2} /><Eye x={140} y={31} r={2.4} /></>;
+    case 'turtle': return <><path d={plates} /><path d="M31 64 Q73 82 116 61 M128 59 q6 5 13 0" /><Eye x={133} y={51} r={2.8} /></>;
+    case 'balloon': return <><path d={balloonPanels} /><path d="M44 44 Q80 57 117 44 M67 72 Q80 76 93 72" /><path d={balloonBasket} /></>;
     case 'weather': return <>{cloudEyes(36, 34, 17)}{cloudEyes(104, 35, 18)}{cloudEyes(64, 64, 18)}
       <path d="M44 85 q-6 7 -2 9 q6 2 2 -9Z M99 85 q-6 7 -2 9 q6 2 2 -9Z" /></>;
   }
 }
 
 function Fish({ p }: { p: Paint }) {
-  // Quarter-scale of the local approved fish's paper; the five targets occupy
-  // exactly the same landmarks as the proposal, including its crossing tail.
+  if (!p.archived) return <>
+    <Skin p={p} />
+    <g clipPath={`url(#${p.clip})`}>
+      <path d="M8 24 Q34 30 48 42 Q42 52 47 64 L8 84Z" fill="#ed9561" />
+      <Line d="M22 37 L39 46 M21 68 L39 58" ink="#ffdf95" w={2} />
+      <path d="M59 22 Q79 48 61 80 L68 85 Q90 54 68 20Z" fill="#fff1b2" />
+      <Line d="M81 28 Q95 24 105 29" ink="#ffedb5" w={2.2} />
+    </g>
+    <Part name="pectoral-fin" pivot="90px 57px" amount={-17} duration={570} times={4}>
+      <path d="M92 55 Q76 48 66 66 Q80 74 92 59Z" fill="#4aaba9" stroke="#387f88" />
+      <Line d="M72 64 l12 -6" ink="#9cdec5" />
+    </Part>
+    <Eye x={114} y={46} r={4.5} />
+    <ellipse cx="115" cy="56" rx="4" ry="2" fill="#e88f77" />
+    <Line d="M127 55 q4 5 10 0" ink="#995e4a" />
+  </>;
   return <g transform="scale(.25)" strokeWidth={5}>
     <path d="M210 148 Q234 61 306 34 Q325 29 330 46 Q318 71 332 82 Q367 43 390 49 Q402 51 386 101Z" fill="#39adae" stroke="#247b86" />
     <path d="M267 287 Q272 352 319 364 Q336 365 331 347 L363 312Z" fill="#30999f" />
@@ -157,6 +189,19 @@ function Fish({ p }: { p: Paint }) {
 }
 
 function Sailboat({ p }: { p: Paint }) {
+  if (!p.archived) return <>
+    <Skin p={p} />
+    <path d="M76 10 L18 68 L73 66Z" fill="#77c1bb" stroke="#538c91" />
+    <path d="M81 25 L98 41 L82 41Z M83 48 H105 L116 59 L84 61Z" fill="#e88c70" />
+    <Line d="M65 34 L42 58 L64 56" ink="#cdebe1" />
+    <path d="M18 68 H143 L120 89 H42Z" fill="#458997" stroke={p.ink} strokeWidth={1.2} />
+    <path d="M22 71 Q79 74 138 71 L133 76 Q79 80 28 76Z" fill="#ffe2a2" />
+    <Part name="swinging-lifebuoy" pivot="80px 77px" amount={8} duration={680}>
+      <circle cx="80" cy="82" r="4" fill="none" stroke="#f8eaca" strokeWidth={2.3} />
+      <path d="M77 79 l1 1 M82 84 l1 1" stroke="#d57b64" strokeWidth={2} />
+    </Part>
+    <Line d="M76 14 V66" ink="#7b6661" w={1.8} />
+  </>;
   return <>
     <Part name="sails" pivot="76px 67px" amount={-4} duration={840} times={2}>
       <path d="M76 10 L126 62 Q104 66 79 65Z" fill={p.body} stroke={p.ink} strokeWidth={1.3} />
@@ -174,11 +219,11 @@ function Sailboat({ p }: { p: Paint }) {
 
 function Duck({ p }: { p: Paint }) {
   return <>
-    <Part name="water-rings" motion="swell" pivot="78px 87px" duration={850} times={2}>
+    {p.archived && <><Part name="water-rings" motion="swell" pivot="78px 87px" duration={850} times={2}>
       <Line d="M12 82 Q23 86 35 82 M85 92 Q108 97 128 90 M111 80 Q126 83 140 78" ink="#79bebd" w={1.3} />
     </Part>
-    <DuckFeet />
-    <Skin p={p} d={`${p.outline} C125 43 105 41 115 35 Q125 30 119 23 Q117 10 103 10 C90 8 83 18 87 30Z`} />
+    <DuckFeet /></>}
+    <Skin p={p} d={p.archived ? `${p.outline} C125 43 105 41 115 35 Q125 30 119 23 Q117 10 103 10 C90 8 83 18 87 30Z` : p.outline} />
     <Part name="fluttering-wing" pivot="87px 56px" amount={19} duration={410} times={5}>
       <path d={duckWing} fill="#f3bd55" stroke="#bb8a4c" strokeWidth={1.2} />
       <Line d="M51 66 q12 1 20 -9 M60 68 q13 -2 17 -10" ink="#ffe694" />
@@ -212,8 +257,9 @@ function Teddy({ p }: { p: Paint }) {
 
 function Airplane({ p }: { p: Paint }) {
   return <>
-    <Part name="far-wing" pivot="91px 46px" amount={4} duration={780} times={2}><path d="M80 48 L55 17 L66 15 L117 43Z" fill="#76bbb9" stroke="#487e89" /></Part>
+    {p.archived && <Part name="far-wing" pivot="91px 46px" amount={4} duration={780} times={2}><path d="M80 48 L55 17 L66 15 L117 43Z" fill="#76bbb9" stroke="#487e89" /></Part>}
     <Skin p={p} />
+    {!p.archived && <path d="M79 44 L55 17 L66 15 L117 41Z" fill="#76bbb9" stroke="#487e89" />}
     <path d="M20 53 Q58 56 139 52 L132 59 L96 61 L62 62 L36 60Z" fill="#e49a65" />
     <path d="M63 63 L87 51 Q98 47 103 52 L96 65 L60 92 L44 91Z" fill="#5facae" stroke="#407b8a" strokeWidth={1.2} />
     <path d="M51 84 L66 84 L58 90 L47 90Z M15 35 L25 35 L34 43 L20 42Z" fill="#f6ad71" />
@@ -258,9 +304,9 @@ function Car({ p }: { p: Paint }) {
 
 function Tractor({ p }: { p: Paint }) {
   return <>
-    <Part name="exhaust" motion="puff" pivot="107px 24px" duration={800} times={3}>
+    {p.archived && <Part name="exhaust" motion="puff" pivot="107px 24px" duration={800} times={3}>
       <path d="M104 19 Q99 17 103 13 Q106 8 111 12 Q118 16 111 19Z" fill="#a2c6bd" />
-    </Part>
+    </Part>}
     <Skin p={p} />
     <path d="M42 20 H76 L82 43 H38Z" fill="#accfc8" stroke="#4d827b" strokeWidth={1.4} />
     <Line d="M64 21 v20 M47 26 l6 -4" ink="#f2f8d5" w={2} />
@@ -274,6 +320,21 @@ function Tractor({ p }: { p: Paint }) {
 }
 
 function House({ p }: { p: Paint }) {
+  if (!p.archived) return <>
+    <Skin p={p} />
+    <path d="M29 49 L80 10 L131 49Z" fill="#cc7875" stroke="#925f60" strokeWidth={1.4} />
+    <Line d="M41 45 L80 16 L118 45" ink="#edaa8d" w={1.6} />
+    <circle cx="80" cy="35" r="6" fill="#81b5b7" stroke="#95675d" strokeWidth={1.4} />
+    {[43,102].map(x => <g key={x}>
+      <rect x={x} y="60" width="15" height="16" rx=".7" fill="#87c2ba" stroke="#ad8064" />
+      <Line d={`M${x+7.5} 60 v16 M${x} 68 h15`} ink="#fff0bd" />
+      <path d={`M${x-2} 76 h19 l-2 3 h-15Z`} fill="#bc816b" />
+    </g>)}
+    <path d={houseDoor} fill="#3e6173" />
+    <Part name="opening-door" motion="flap" pivot="70px 75px" duration={880} times={2}>
+      <path d={houseDoor} fill="#69a6aa" stroke="#537880" /><circle cx="85" cy="77" r="1.6" fill="#ffe39a" />
+    </Part>
+  </>;
   const door = p.ornaments.find(o => o.place === 'door');
   const doorShape = door?.path ?? 'M65 92 V70 Q64 57 77 57 Q91 57 90 70 V92Z';
   return <>
@@ -351,6 +412,19 @@ function Dinosaur({ p }: { p: Paint }) {
 }
 
 function Train({ p }: { p: Paint }) {
+  if (!p.archived) return <>
+    <Skin p={p} />
+    <path d="M22 19 H69 V24 H22Z M98 23 H119 V29 H99Z" fill="#e89c70" stroke="#9e7165" />
+    <path d="M31 28 H58 V48 H31Z" fill="#508491" stroke="#e8e7ae" strokeWidth={1.7} />
+    <Line d="M43 28 V48 M33 37 l6 -5" ink="#ace0d7" />
+    <path d="M75 44 H82 V63 H75Z M104 44 H111 V63 H104Z" fill="#f3c77e" />
+    <circle cx="130" cy="52" r="3.5" fill="#ffdd87" stroke="#a08a69" />
+    <path d="M22 63 H136 L143 68 H21Z" fill="#547682" />
+    <Wheel x={46} y={71} r={13.5} warm /><Wheel x={117} y={71} r={14.5} warm />
+    <Part name="coupling-rod" motion="lift" amount={-2} duration={420} times={5}>
+      <path d="M45 71 Q45 69 48 69 H117 Q121 71 117 74 H48Z" fill="#f3d9a8" stroke="#906f61" />
+    </Part>
+  </>;
   return <>
     <Part name="steam-plume" motion="puff" pivot="120px 22px" duration={790}>
       <path d="M114 16 Q106 14 111 10 Q105 6 112 4 Q119 1 123 7 Q133 5 134 11 Q134 16 127 15 Q122 21 117 18Z" fill="#abcac0" />
@@ -392,6 +466,81 @@ function Spaceship({ p }: { p: Paint }) {
   </>;
 }
 
+function Lion({ p }: { p: Paint }) {
+  return <>
+    <Skin p={p} />
+    <g fill="#e99c59" stroke="#ae694e" strokeWidth={1.1}>
+      <path d="M42 35 Q43 19 55 26 Q64 31 60 39Z" />
+      <path d="M100 39 Q96 30 106 26 Q119 20 119 35Z" />
+    </g>
+    <path d="M46 32 Q48 26 54 30 L57 35Z M104 35 Q110 26 115 31 L109 36Z" fill="#d98777" />
+    <path d={lionFace} fill="#f3bf70" stroke="#bb7d50" strokeWidth={1.3} />
+    <path d="M67 28 Q76 18 86 23 L82 28 L93 27 Q87 34 78 35 L80 30 L72 33Z" fill="#c47b4e" />
+    <Line d="M38 43 l-6 7 M40 63 l-7 3 M51 77 l-4 5 M122 43 l6 7 M120 63 l7 3 M109 77 l4 5" ink="#f4b770" w={2.2} />
+    <Eye x={64} y={46} r={3.2} /><Eye x={96} y={46} r={3.2} />
+    <Line d="M59 40 q4 -3 8 -1 M93 39 q4 -2 8 1" ink="#9d694a" />
+    <Part name="whiskered-muzzle" motion="lift" amount={-1.6} duration={560} times={3}>
+      <path d={lionMuzzle} fill="#ffe2a5" stroke="#c79260" />
+      <path d="M73 54 Q79 50 87 54 Q85 59 80 61 Q75 59 73 54Z" fill="#704e49" />
+      <Line d="M80 60 v4 q-4 5 -9 1 M80 64 q4 5 9 1 M66 60 l-12 -2 M67 63 l-12 2 M94 60 l12 -2 M93 63 l12 2" ink="#8b644e" w={1} />
+    </Part>
+  </>;
+}
+
+function Snail({ p }: { p: Paint }) {
+  return <>
+    <Skin p={p} />
+    <Line d="M24 80 Q48 85 69 83 T115 80" ink="#e5e3a9" w={2} />
+    <Part name="spiral-shell" pivot="70px 67px" amount={-4} duration={720} times={2}>
+      <path d={snailShell} fill="#e6ab8d" stroke="#976c66" strokeWidth={1.5} />
+      <path d="M42 51 Q47 71 69 71 Q87 72 100 63 Q75 81 48 69Z" fill="#c68577" />
+      <path d={spiral} fill="none" stroke="#9e686a" strokeWidth={3} />
+      <Line d="M50 35 q7 -9 18 -10 M63 54 q3 5 9 6" ink="#ffdbad" w={1.9} />
+    </Part>
+    <Part name="feelers" pivot="127px 47px" amount={7} duration={680}>
+      <Line d={stalks} ink={p.ink} w={2.3} />
+      <Eye x={116} y={32} r={3} /><Eye x={140} y={31} r={3.2} />
+    </Part>
+    <ellipse cx="132" cy="57" rx="3.8" ry="2" fill="#e6ae86" />
+    <Line d="M134 60 q5 4 9 -1" ink={p.ink} />
+  </>;
+}
+
+function Turtle({ p }: { p: Paint }) {
+  return <>
+    <Skin p={p} />
+    <path d="M38 77 q4 3 10 1 l-3 6 q-6 4 -8 -2Z M104 77 q5 3 11 0 l2 6 q-8 7 -13 -1Z" fill="#72aa8c" />
+    <Part name="plated-shell" pivot="75px 65px" amount={2.7} duration={780} times={2}>
+      <path d={turtleShell} fill="#769d74" stroke="#4d7563" strokeWidth={1.4} />
+      <path d="M54 43 L64 32 L81 33 L90 44 L87 58 Q69 63 55 58Z" fill="#a2bc79" />
+      <path d="M42 42 Q48 31 61 26 L64 32 L54 43Z M91 43 L106 43 L112 53 L88 58Z" fill="#97b587" />
+      <path d={plates} fill="none" stroke="#507763" strokeWidth={1.5} />
+      <Line d="M33 62 Q71 78 112 61" ink="#e6d389" w={2.4} />
+      <Line d="M63 40 l4 -3 8 1" ink="#cadd95" w={1.6} />
+    </Part>
+    <Eye x={133} y={51} r={3.2} /><ellipse cx="129" cy="58" rx="3" ry="1.7" fill="#e4b18e" />
+    <Line d="M128 59 q6 5 13 0" ink={p.ink} />
+  </>;
+}
+
+function Balloon({ p }: { p: Paint }) {
+  return <>
+    <path d={`${p.outline} M69 74 Q80 77 91 74 L90 79 Q80 81 70 79Z`} fill={p.body} fillRule="evenodd" stroke={p.ink} strokeWidth={1.3} />
+    <path d="M80 9 C58 19 51 46 72 71 Q80 74 88 71 C109 45 102 20 80 9Z" fill="#f9d287" />
+    <path d={balloonPanels} fill="none" stroke="#bc8276" strokeWidth={1.1} />
+    <g clipPath={`url(#${p.clip})`}>
+      <path d="M36 40 Q80 59 124 40 L121 50 Q80 68 39 50Z" fill="#71b4b1" />
+      <Line d="M38 44 Q80 61 121 44" ink="#c5e1cb" />
+    </g>
+    <path d="M67 71 Q80 74 93 71 L92 75 Q80 78 68 75Z" fill="#a66c60" />
+    <Part name="woven-basket" pivot="80px 75px" amount={5} duration={840} times={2}>
+      <path d={balloonBasket} fill="#c49369" stroke="#856558" strokeWidth={1.2} />
+      <Line d="M71 83 l7 7 M77 83 l8 8 M84 83 l5 5 M87 83 l-7 8 M80 83 l-7 7" ink="#9e735b" w={.85} />
+      <Line d="M69 80 Q80 82 91 80" ink="#f3c28d" w={1.6} />
+    </Part>
+  </>;
+}
+
 function Weather({ p }: { p: Paint }) {
   return <>
     <Part name="emerging-sun" motion="lift" amount={-5} duration={2000} times={1}>
@@ -418,24 +567,28 @@ function Weather({ p }: { p: Paint }) {
 }
 
 const subjects = { fish: Fish, sailboat: Sailboat, duck: Duck, teddy: Teddy, airplane: Airplane, butterfly: Butterfly,
-  car: Car, tractor: Tractor, house: House, elephant: Elephant, dinosaur: Dinosaur, train: Train, spaceship: Spaceship, weather: Weather };
+  car: Car, tractor: Tractor, house: House, elephant: Elephant, dinosaur: Dinosaur, train: Train, spaceship: Spaceship,
+  lion: Lion, snail: Snail, turtle: Turtle, balloon: Balloon, weather: Weather };
 
 /** Mount inside the board SVG. The board owns the accessible name, pens and targets. */
 export function DotDrawingArt({ id, mode, reducedMotion = false }: Props) {
   const ids = useArtIds('paint', 'accent', 'silhouette');
-  const entry = DOT_DRAWINGS.find(d => d.id === id);
+  const entry = DOT_DRAWINGS.find(d => d.id === id) ?? (mode === 'sticker' && DOT_ARCHIVED_STICKERS.find(d => d.id === id));
   if (!entry) throw new RangeError(`Unknown dot drawing: ${id}`);
   const [light, mid, shade, ink] = paints[entry.soundId];
   const Subject = subjects[entry.soundId];
   const p: Paint = { body: `url(#${ids.paint})`, accent: `url(#${ids.accent})`, clip: ids.silhouette, ink,
-    outline: entry.outline, ornaments: entry.ornaments };
+    outline: entry.outline, ornaments: entry.ornaments, archived: 'replayId' in entry };
   return <g className="dot-art" data-dot-art={id} data-mode={mode} data-subject={entry.soundId}
     data-motion={mode === 'reveal' && !reducedMotion ? 'on' : 'off'} aria-hidden="true" pointerEvents="none"
     transform={`scale(${100 / DOT_PAPER.width} ${100 / DOT_PAPER.height})`} strokeLinejoin="round" strokeLinecap="round">
     {mode === 'hint'
-      ? <g className="dot-clues" fill="none" color="#597c80" stroke="currentColor" strokeWidth={1.2}>
+      ? <>
+        <path className="dot-art__pencil" d={entry.outline} />
+        <g className="dot-clues" fill="none" color="#597c80" stroke="currentColor" strokeWidth={1.2}>
           <Clues subject={entry.soundId} />
         </g>
+        </>
       : <>
         <defs>
           <linearGradient id={ids.paint} x1="13%" y1="0%" x2="53%" y2="100%"><stop stopColor={light} /><stop offset=".54" stopColor={mid} /><stop offset="1" stopColor={shade} /></linearGradient>
