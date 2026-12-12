@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDotLayout, createDotTraceState, dotCountForStage, reduceDotTrace } from './connectDotsState';
+import { createDotLayout, createDotTraceState, reduceDotTrace } from './connectDotsState';
 
 const point = (x: number, y = 0) => ({ x, y });
 const line = (count: number) => Array.from({ length: count }, (_, i) => point(50 * i));
@@ -48,15 +48,8 @@ describe('connect-the-dots rules', () => {
     expect(reduceDotTrace(away, move(15), dense).confirmed).toBe(2);
   });
 
-  it('breaks a continuous swipe at a new stroke and requires a fresh press on its starting dot', () => {
-    const split = createDotLayout(1, line(5), 24, [0, 2]);
-    const first = reduceDotTrace(reduceDotTrace(empty, down(0), split), move(225), split);
-    expect(first).toMatchObject({ confirmed: 2, pointer: null });
-    expect(reduceDotTrace(first, move(100), split)).toBe(first);
-    expect(reduceDotTrace(first, down(50), split)).toBe(first);
-    const third = reduceDotTrace(first, down(100), split);
-    expect(third.confirmed).toBe(3);
-    expect(reduceDotTrace(third, move(225), split)).toMatchObject({ phase: 'complete', confirmed: 5 });
+  it('rejects split strokes even if their point count would otherwise fit', () => {
+    expect(() => createDotLayout(1, line(5), 24, [0, 2])).toThrow(/stroke/i);
   });
 
   it('applies the same strict order to keyboard and assistive activation', () => {
@@ -120,22 +113,22 @@ describe('connect-the-dots rules', () => {
     expect(reduceDotTrace(wonTwo, { type: 'advance', completedStage: 2 }, boardTwo).stage).toBe(3);
   });
 
-  it('requires 5, 7, 9 and two more dots per subsequent stage without capping later drawings', () => {
-    expect([1, 2, 3, 4, 5, 6, 12, 13].map(dotCountForStage)).toEqual([5, 7, 9, 11, 13, 15, 27, 29]);
-    const late = createDotLayout(13, line(29), 24);
+  it('uses the drawing count rather than the stage number, and never accepts a 21st dot', () => {
+    expect(() => createDotLayout(1, line(21), 24)).toThrow(/count/i);
+    const late = createDotLayout(13, line(20), 24);
     const start = reduceDotTrace(createDotTraceState(13), down(0), late);
     const notYet = reduceDotTrace(start, move(650), late);
     expect(notYet).toMatchObject({ confirmed: 14, phase: 'tracing' });
-    expect(reduceDotTrace(notYet, move(1425), late)).toMatchObject({ confirmed: 29, phase: 'complete' });
+    expect(reduceDotTrace(notYet, move(975), late)).toMatchObject({ confirmed: 20, phase: 'complete' });
   });
 
   it('rejects invalid stages, incomplete layouts and unusable hit geometry', () => {
-    for (const stage of [0, 1.5, NaN, Number.MAX_SAFE_INTEGER]) expect(() => dotCountForStage(stage)).toThrow(RangeError);
-    expect(() => createDotLayout(6, line(13), 24)).toThrow(/count/);
+    for (const stage of [0, 1.5, NaN, Infinity]) expect(() => createDotTraceState(stage)).toThrow(RangeError);
+    expect(() => createDotLayout(6, [], 24)).toThrow(/count/);
     expect(() => createDotLayout(1, line(5), 0)).toThrow(/radius/);
     expect(() => createDotLayout(1, [...line(4), point(Infinity)], 24)).toThrow(/finite/);
     for (const starts of [[], [1], [0, 3, 2], [0, 5], [0, 2.5]]) {
-      expect(() => createDotLayout(1, line(5), 24, starts)).toThrow(/stroke starts/i);
+      expect(() => createDotLayout(1, line(5), 24, starts)).toThrow(/stroke/i);
     }
   });
 });

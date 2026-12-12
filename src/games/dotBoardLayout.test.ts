@@ -1,17 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { DOT_DRAWINGS } from '../content/dotDrawings';
+import { DOT_DRAWINGS, DOT_PAPER } from '../content/dotDrawings';
 import { createDotTraceState, reduceDotTrace } from './connectDotsState';
 import { placeDotBoard, visibleDotLabels } from './dotBoardLayout';
 
 describe('physical drawing boards', () => {
+  it.each([[320, 420], [568, 210], [768, 864]])('follows each actual curved guide, not just straight badge-to-badge swipes (%i × %i)', (w, h) => {
+    for (const drawing of DOT_DRAWINGS) {
+      const { x, y, artWidth, artHeight, anchors, layout } = placeDotBoard(1, drawing.points, [0], w, h);
+      let trace = reduceDotTrace(createDotTraceState(), { type: 'down', isPrimary: true, pointerId: 1, at: anchors[0]! }, layout);
+      for (let i = 1; i < drawing.segments.length; i++) {
+        const values = drawing.segments[i]!.slice(1).trim().split(/[ ,]+/).map(Number);
+        const curve = [anchors[i - 1]!];
+        for (let j = 0; j < values.length; j += 2) curve.push({
+          x: x + values[j]! * artWidth / DOT_PAPER.width, y: y + values[j + 1]! * artHeight / DOT_PAPER.height,
+        });
+        for (let step = 1; step <= 12; step++) {
+          let levels = curve;
+          while (levels.length > 1) levels = levels.slice(1).map((b, j) => ({
+            x: levels[j]!.x + (b.x - levels[j]!.x) * step / 12, y: levels[j]!.y + (b.y - levels[j]!.y) * step / 12,
+          }));
+          trace = reduceDotTrace(trace, { type: 'move', pointerId: 1, at: levels[0]! }, layout);
+        }
+        expect(trace.confirmed, `${drawing.id} contour ${i + 1}`).toBe(i + 1);
+      }
+    }
+  });
   it.each([[320, 420], [568, 210], [1280, 674]])('keeps each live label and 48px current target readable and reachable on %i × %i', (width, height) => {
-    expect(DOT_DRAWINGS).toHaveLength(28);
     for (const [i, drawing] of DOT_DRAWINGS.entries()) {
-      const { layout, artWidth, artHeight } = placeDotBoard(i + 1, drawing.points, drawing.starts, width, height);
+      const { layout, artWidth, artHeight, anchors } = placeDotBoard(i + 1, drawing.points, drawing.starts, width, height);
       expect(artWidth / artHeight).toBeCloseTo(640 / 420);
       const { dots, hitRadius } = layout;
       expect(hitRadius).toBeGreaterThanOrEqual(24);
-      if (width === 320 && drawing.id === 'weather') expect(visibleDotLabels(dots, 20).size).toBeLessThanOrEqual(5);
       for (let next = 0; next < dots.length; next++) {
         const independent = [...visibleDotLabels(dots, next, false)];
         expect(independent).toContain(next);
@@ -27,28 +46,26 @@ describe('physical drawing boards', () => {
           expect(visible.slice(index + 1).every(b => Math.hypot(dots[a]!.x - dots[b]!.x, dots[a]!.y - dots[b]!.y) >= 48)).toBe(true);
         }
       }
-      if (i === 0) expect(visibleDotLabels(dots, 0).size).toBe(5);
-      let trace = createDotTraceState(i + 1);
-      for (const [j, at] of dots.entries()) {
-        trace = reduceDotTrace(trace, layout.starts.includes(j) ? { type: 'down', at, pointerId: 1, isPrimary: true } :
-          { type: 'move', at, pointerId: 1 }, layout);
-        expect(trace.confirmed, `${drawing.id}, dot ${j + 1}`).toBe(j + 1);
+      for (const path of [dots, anchors]) {
+        let trace = createDotTraceState(i + 1);
+        for (const [j, at] of path.entries()) {
+          trace = reduceDotTrace(trace, j === 0 ? { type: 'down', at, pointerId: 1, isPrimary: true } :
+            { type: 'move', at, pointerId: 1 }, layout);
+          expect(trace.confirmed, `${drawing.id}, ${path === anchors ? 'paper' : 'badge'} dot ${j + 1}`).toBe(j + 1);
+        }
+        expect(trace.phase).toBe('complete');
       }
-      expect(trace.phase).toBe('complete');
     }
   });
 
-  it('can deliberately cross adjacent targets on the real unspread weather contour without free stationary credit', () => {
-    const weather = DOT_DRAWINGS.at(-1)!;
-    expect(weather.id).toBe('weather');
-    const { anchors, layout } = placeDotBoard(28, weather.points, weather.starts, 320, 420);
-    const close = anchors.findIndex((a, i) => i > 0 && !layout.starts.includes(i) &&
-      Math.hypot(a.x - anchors[i - 1]!.x, a.y - anchors[i - 1]!.y) < layout.hitRadius);
-    expect(close).toBeGreaterThan(0);
-    const previous = anchors[close - 1]!;
-    const trace = { ...createDotTraceState(28), confirmed: close, pointer: { id: 1, last: previous } };
-    const unspread = { ...layout, dots: anchors };
-    expect(reduceDotTrace(trace, { type: 'move', pointerId: 1, at: previous }, unspread).confirmed).toBe(close);
-    expect(reduceDotTrace(trace, { type: 'move', pointerId: 1, at: anchors[close]! }, unspread).confirmed).toBeGreaterThan(close);
+  it('allows a lift and resume directly on crowded paper marks even when their badges move', () => {
+    const points = [10, 15, 20, 25, 30].map(x => ({ x, y: 50 }));
+    const { anchors, layout } = placeDotBoard(1, points, [0], 320, 420);
+    const at = anchors[1]!;
+    let trace = { ...createDotTraceState(), confirmed: 2 };
+    trace = reduceDotTrace(trace, { type: 'down', pointerId: 1, isPrimary: true, at }, layout);
+    expect(trace.pointer).not.toBeNull();
+    expect(reduceDotTrace(trace, { type: 'move', pointerId: 1, at }, layout).confirmed).toBe(2);
+    expect(reduceDotTrace(trace, { type: 'move', pointerId: 1, at: anchors[2]! }, layout).confirmed).toBe(3);
   });
 });

@@ -26,7 +26,12 @@ function restoreDotStickers(progress: AppProgress, storage: Storage): void {
     const checkpoint: unknown = JSON.parse(raw);
     if (!isRecord(checkpoint) || checkpoint.surplus !== surplus) return;
     const ids = readDotStickers(checkpoint.ids);
-    if (ids.length <= surplus) progress.dotStickers = ids;
+    if (ids.length <= surplus) {
+      progress.dotStickers = ids;
+      if (typeof checkpoint.points === 'number' && Number.isSafeInteger(checkpoint.points) && checkpoint.points >= 0) {
+        progress.dotStickerPoints = checkpoint.points;
+      }
+    }
   } catch (error) {
     if (!(error instanceof SyntaxError || error instanceof DOMException)) throw error;
     console.warn('Drawing sticker checkpoint could not be restored.');
@@ -99,7 +104,7 @@ export function saveProgress(progress: AppProgress, storage: Storage | null = ty
     : progress;
   storage.setItem(STORAGE_KEY, serializeProgress(compatible));
   if (progress.dotStickers.length > 0) {
-    storage.setItem(DOT_STICKERS_KEY, JSON.stringify({ surplus: nonDomainStars(progress), ids: progress.dotStickers }));
+    storage.setItem(DOT_STICKERS_KEY, JSON.stringify({ surplus: nonDomainStars(progress), ids: progress.dotStickers, points: progress.dotStickerPoints }));
   }
 }
 

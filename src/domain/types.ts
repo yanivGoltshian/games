@@ -68,12 +68,19 @@ export interface DomainProgress {
 }
 
 export type DomainProgressMap = Record<DomainKey, DomainProgress>;
+export interface DotRun {
+  id: string;
+  order: readonly string[];
+  completed: number;
+}
 export interface AppProgress {
   version: number;
   updatedAt: number;
   totalStars: number;
-  /** One stable drawing ID per completed stage, in order. */
+  /** One stable ID per unique earned sticker, including retired drawings. */
   dotStickers: readonly string[];
+  dotRun?: DotRun;
+  dotStickerPoints?: number;
   settings: ToddlerSettings;
   domains: DomainProgressMap;
 }

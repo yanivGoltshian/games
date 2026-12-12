@@ -2,23 +2,25 @@ import { useCallback, useEffect, useRef } from 'react';
 import { ConnectDotsAudio, type DotSoundObject } from '../services/connectDotsAudio';
 import { dotRecordedSpeechPlayer } from '../services/dotRecordedSpeech';
 
-type Line = { text: string; hint?: boolean; deadline?: number };
-type Word = Line & { after?: Line };
+type Line = { text: string; hint?: boolean; deadline?: number; praise?: boolean };
+type Word = Line & { after?: Line; chime?: boolean };
 
-export function useDotAudio(volume: number, guided: boolean) {
+export function useDotAudio(volume: number, guided: boolean, subject: DotSoundObject) {
   const audio = useRef<ConnectDotsAudio | null>(null);
   const pending = useRef<Word | null>(null);
   const allowHints = useRef(guided);
   const playingHint = useRef(false);
   const playingUntil = useRef(0);
-  const busy = useRef(false);
+  const draining = useRef<Promise<void> | null>(null);
+  const leaving = useRef(false);
+  const prepared = useRef<Promise<void> | null>(null);
   const generation = useRef(0);
   const currentVolume = useRef(volume);
   const cancel = useCallback(() => {
     generation.current++;
     dotRecordedSpeechPlayer.cancel();
     pending.current = null;
-    busy.current = false;
+    draining.current = null;
     playingUntil.current = 0;
     playingHint.current = false;
     audio.current?.stop();
@@ -32,30 +34,36 @@ export function useDotAudio(volume: number, guided: boolean) {
     if (!volume) cancel();
     audio.current?.setSettings({ quietMode: volume === 0, soundLevel: volume });
   }, [volume, cancel]);
+  const audible = volume > 0;
+  useEffect(() => {
+    if (audible && audio.current) prepared.current = audio.current.prepareObject(subject).catch(error => {
+      console.warn('Drawing subject could not be loaded.', error);
+    });
+  }, [subject, audible]);
   useEffect(() => {
     allowHints.current = guided;
     if (!guided && playingHint.current) dotRecordedSpeechPlayer.cancel();
   }, [guided]);
 
-  const say = async (word: Word) => {
-    const turn = generation.current;
-    if (!currentVolume.current) return;
-    pending.current = word;
-    if (busy.current) return;
-    busy.current = true;
+  const drain = async (turn: number) => {
     // Finish a started word at its natural speed. A sweep only replaces the
     // single waiting word; it never builds a backlog or restarts syllables.
     while (turn === generation.current && pending.current && audio.current) {
       const current: Word = pending.current;
       pending.current = null;
-      if (current.hint && !allowHints.current) continue;
+      if ((current.hint && !allowHints.current) || (current.praise && leaving.current)) continue;
       let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
+        if (current.chime) {
+          const delay = audio.current.playSuccess() * 1000;
+          if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+          if (turn !== generation.current) return;
+        }
         await audio.current.withNarration(() => Promise.race([
           dotRecordedSpeechPlayer.play({ text: current.text, locale: 'he-IL', volume: currentVolume.current,
             shouldStart: duration => {
               const end = performance.now() + duration * 1000 + 80;
-              if (turn !== generation.current || pending.current || (current.hint && !allowHints.current)
+              if (turn !== generation.current || pending.current || (current.hint && !allowHints.current) || (current.praise && leaving.current)
                 || (current.deadline !== undefined && end > current.deadline)) return false;
               playingUntil.current = end;
               return true;
@@ -76,19 +84,29 @@ export function useDotAudio(volume: number, guided: boolean) {
         if (turn === generation.current) { playingHint.current = false; playingUntil.current = 0; }
       }
     }
-    if (turn === generation.current) busy.current = false;
+  };
+  const say = (word: Word) => {
+    if (!currentVolume.current) return;
+    pending.current = word;
+    const turn = generation.current;
+    draining.current ??= drain(turn).finally(() => {
+      if (generation.current === turn) draining.current = null;
+    });
   };
   return {
     cancel, say, remainingWordMs: () => Math.max(0, playingUntil.current - performance.now()),
     start: () => audio.current?.startMusic(),
-    celebrate: (id: DotSoundObject, finalWord: Word) => {
+    celebrate: (finalWord: Word) => {
+      audio.current?.stopMusic();
+      say({ ...finalWord, chime: true });
+    },
+    beforeDeparture: () => {
+      leaving.current = true;
+      return Promise.all([draining.current, prepared.current]);
+    },
+    playDeparture: () => {
       cancel();
-      if (!currentVolume.current || !audio.current) return;
-      const turn = generation.current;
-      const delay = audio.current.playSuccess();
-      audio.current.playObject(id, delay, () => {
-        if (turn === generation.current) void say(finalWord);
-      });
+      return currentVolume.current ? audio.current?.playObject(subject) ?? 0 : 0;
     },
   };
 }

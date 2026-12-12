@@ -3,6 +3,12 @@
 The app never hotlinks visual assets. Interface controls, portals, environments,
 mascot, and reward artwork remain original project artwork.
 
+The four local `public/speech/drawing-*.mp3` clips were generated for this
+project on 2026-12-12 with Azure Speech's `he-IL-HilaNeural` voice. They name
+a house, snail, turtle and hot-air balloon in Hebrew. Other drawing effects,
+including the lion's growl, are synthesized locally; no microphone, hosted
+speech service or system voice is used during play.
+
 ## Generated vocabulary set
 
 The seven vocabulary images below were generated specifically for this project

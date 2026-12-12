@@ -3,6 +3,7 @@ import { PORTAL_ART } from '../art/portalRegistry';
 import { gameMeta } from '../content/games';
 import type { AppProgress, ToddlerSettings } from '../domain/types';
 import { DOMAIN_KEYS } from '../domain/types';
+import { collectedDotCount } from '../domain/dotStickers';
 import { CHILD_NAME_MAX_LENGTH, normalizeChildName, personalizeChildName } from '../domain/childName';
 import { NARRATION_VOICE_PROFILES } from '../domain/narrationVoice';
 import { InstallHint } from './InstallHint';
@@ -188,7 +189,7 @@ export function CaregiverPanel({
             </div><ProgressStars count={progress.dotStickers.length} /></header>
             <div className="domain-progress-item__stats">
               <span>{progress.dotStickers.length} ציורים באוסף</span>
-              <span>{progress.dotStickers.length * (progress.dotStickers.length + 4)} נקודות בציורים שהושלמו</span>
+              <span>{collectedDotCount(progress)} נקודות בציורים שהושלמו</span>
             </div>
           </article>
         </div>

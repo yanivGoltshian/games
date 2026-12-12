@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DOT_ENCOURAGEMENT, getDotNumberSpeech } from '../content/dotSpeech';
 import { createInitialSettings } from '../domain/progression';
+import type { DotRun } from '../domain/types';
 import { ConnectDotsAudio } from '../services/connectDotsAudio';
 import { dotRecordedSpeechPlayer } from '../services/dotRecordedSpeech';
 import { ConnectDotsGame } from './ConnectDotsGame';
@@ -11,8 +12,10 @@ import { ConnectDotsGame } from './ConnectDotsGame';
 // Collinear geometry makes ONE native move cross four targets; the real
 // catalog is exercised by dotBoardLayout and the Chrome touch journey.
 vi.mock('../content/dotDrawings', () => ({
+  DOT_PAPER: { width: 160, height: 105 },
+  DOT_ARCHIVED_STICKERS: [],
   DOT_DRAWINGS: ['fish', 'sailboat'].map((id, stage) => ({
-    id, nameHe: id === 'fish' ? 'דג' : 'סירה', soundId: id, starts: stage ? [0, 2] : [0], closed: false,
+    id, nameHe: id === 'fish' ? 'דג' : 'סירה', soundId: id, starts: [0], closed: false, segments: ['M0 50'], outline: 'M0 50L100 50',
     points: Array.from({ length: 5 + 2 * stage }, (_, i) => ({ x: 8 + i * (stage ? 14 : 21), y: 50 })),
   })),
 }));
@@ -29,7 +32,7 @@ describe('drawing round audio and navigation', () => {
     document.body.append(host);
     root = createRoot(host);
     vi.spyOn(ConnectDotsAudio.prototype, 'startMusic').mockImplementation(() => {});
-    vi.spyOn(ConnectDotsAudio.prototype, 'playObject').mockImplementation(() => {});
+    vi.spyOn(ConnectDotsAudio.prototype, 'playObject').mockReturnValue(.805);
     vi.spyOn(ConnectDotsAudio.prototype, 'playSuccess').mockReturnValue(.345);
   });
   afterEach(async () => {
@@ -39,8 +42,9 @@ describe('drawing round audio and navigation', () => {
   });
   function Game({ stickers }: { stickers: string[] }) {
     const [dotHints, setHints] = useState(true);
+    const [run, setRun] = useState<DotRun>({ id: 'initial', order: ['fish', 'sailboat'], completed: stickers.length });
     return <ConnectDotsGame settings={{ ...createInitialSettings(true), quietMode: false, soundLevel: 0.6, dotHints }}
-      onHintsChange={setHints} stickers={stickers} onComplete={complete} onBack={() => {}} />;
+      onHintsChange={setHints} stickers={stickers} savedRun={run} onRunChange={setRun} onComplete={complete} onBack={() => {}} />;
   }
   const render = (stickers: string[] = []) => act(() => root.render(<Game stickers={stickers} />));
   const swipe = async (end = 5) => {
@@ -66,22 +70,28 @@ describe('drawing round audio and navigation', () => {
     await act(async () => { finishFirst(); });
     expect(played.mock.calls.map(([c]) => c.text)).toEqual([1, 3].map(n => getDotNumberSpeech(n).he));
   });
-  it.each(['manual', 'automatic'])('%s advance never waits for superseded speech or plays it on the next board', async mode => {
-    let finishFirst!: () => void;
-    const played = vi.spyOn(dotRecordedSpeechPlayer, 'play').mockImplementation(() => new Promise(resolve => { finishFirst = resolve; }));
+  it.each(['manual', 'automatic'])('%s advance plays the subject once during departure, never on reveal or the next board', async mode => {
+    const played = vi.spyOn(dotRecordedSpeechPlayer, 'play').mockResolvedValue();
     const cancel = vi.spyOn(dotRecordedSpeechPlayer, 'cancel');
     await render(); await swipe();
-    expect(complete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ confirmed: 5, phase: 'complete' }), 'fish');
+    expect(complete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ confirmed: 5, phase: 'complete' }), 'fish', 'initial');
     expect(host.querySelector('.living-dots__victory')?.textContent).toContain('כל הכבוד');
     expect(ConnectDotsAudio.prototype.playSuccess).toHaveBeenCalledOnce();
-    expect(ConnectDotsAudio.prototype.playObject).toHaveBeenCalledOnce();
-    const oldSubjectEnded = vi.mocked(ConnectDotsAudio.prototype.playObject).mock.lastCall![2]!;
-    if (mode === 'manual') await act(() => host.querySelector<HTMLButtonElement>('.living-dots__next')!.click());
-    await act(() => vi.advanceTimersByTimeAsync(4300));
+    expect(ConnectDotsAudio.prototype.playObject).not.toHaveBeenCalled();
+    if (mode === 'manual') await act(() => {
+      host.querySelector<HTMLButtonElement>('.living-dots__next')!.click();
+      host.querySelector<HTMLButtonElement>('.living-dots__next')!.click();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(mode === 'manual' ? 350 : 4200));
+    await act(() => vi.advanceTimersByTimeAsync(5));
+    expect(ConnectDotsAudio.prototype.playObject).toHaveBeenCalledExactlyOnceWith('fish');
+    expect(host.querySelector('.living-dots__departure')).not.toBeNull();
+    expect(played.mock.calls.map(([clip]) => clip.text)).toContain(getDotNumberSpeech(5).he);
+    await act(() => vi.advanceTimersByTimeAsync(900));
     expect(cancel).toHaveBeenCalled();
     expect(host.querySelector('[data-stage="2"][data-confirmed="0"]')).not.toBeNull();
     const calls = played.mock.calls.length;
-    await act(async () => { oldSubjectEnded(); finishFirst(); await vi.advanceTimersByTimeAsync(5000); });
+    await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(played).toHaveBeenCalledTimes(calls);
     expect(host.querySelector('[data-stage="2"][data-confirmed="0"]')).not.toBeNull();
     expect(complete).toHaveBeenCalledTimes(1);
@@ -90,19 +100,19 @@ describe('drawing round audio and navigation', () => {
   it('pauses automatic advance in the background without replaying lingering win audio on return', async () => {
     const played = vi.spyOn(dotRecordedSpeechPlayer, 'play').mockResolvedValue();
     await render(); await swipe();
-    const ended = vi.mocked(ConnectDotsAudio.prototype.playObject).mock.lastCall![2]!;
     const count = played.mock.calls.length;
     await act(async () => { window.dispatchEvent(new Event('pagehide')); });
-    await act(async () => { ended(); await vi.advanceTimersByTimeAsync(5000); });
+    await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(played).toHaveBeenCalledTimes(count);
     expect(host.querySelector('[data-stage="1"][data-phase="complete"]')).not.toBeNull();
     await act(async () => { window.dispatchEvent(new Event('pageshow')); });
-    await act(() => vi.advanceTimersByTimeAsync(4300));
+    await act(() => vi.advanceTimersByTimeAsync(4200));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(host.querySelector('[data-stage="2"][data-confirmed="0"]')).not.toBeNull();
     expect(complete).toHaveBeenCalledTimes(1);
   });
 
-  it('speaks every deliberate point in Hebrew at the chosen volume, with the final word after the subject', async () => {
+  it('speaks every deliberate point in Hebrew at the chosen volume, including the final word and praise before departure', async () => {
     const played = vi.spyOn(dotRecordedSpeechPlayer, 'play').mockResolvedValue();
     await render();
     for (let n = 1; n <= 5; n++) {
@@ -110,9 +120,8 @@ describe('drawing round audio and navigation', () => {
     }
     const early = [1, 2, 3, 4].map(n => getDotNumberSpeech(n).he);
     expect(played.mock.calls.map(([c]) => c.text)).toEqual([...early, DOT_ENCOURAGEMENT.oneLeft.he]);
-    const [object, delay, ended] = vi.mocked(ConnectDotsAudio.prototype.playObject).mock.lastCall!;
-    expect([object, delay]).toEqual(['fish', .345]);
-    await act(async () => ended!());
+    await act(() => vi.advanceTimersByTimeAsync(350));
+    expect(ConnectDotsAudio.prototype.playObject).not.toHaveBeenCalled();
     expect(played.mock.calls.map(([c]) => [c.text, c.locale, c.volume])).toEqual(
       [...early, DOT_ENCOURAGEMENT.oneLeft.he, getDotNumberSpeech(5).he, DOT_ENCOURAGEMENT.praise.he].map(text => [text, 'he-IL', .6]));
   });
@@ -140,7 +149,7 @@ describe('drawing round audio and navigation', () => {
   it('does not give a one-left voice hint when independent or start praise too late to finish', async () => {
     const played: string[] = [];
     vi.spyOn(dotRecordedSpeechPlayer, 'play').mockImplementation(async clip => {
-      if (clip.shouldStart?.(1) !== false) { played.push(clip.text); clip.onStart(); }
+      if (clip.shouldStart?.(clip.text === DOT_ENCOURAGEMENT.praise.he ? 5 : 1) !== false) { played.push(clip.text); clip.onStart(); }
     });
     await render();
     await act(() => host.querySelector<HTMLButtonElement>('[aria-pressed]')!.click());
@@ -148,11 +157,10 @@ describe('drawing round audio and navigation', () => {
       await act(async () => host.querySelector(`[data-number="${n}"]`)!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' })));
     }
     await act(() => vi.advanceTimersByTimeAsync(3700));
-    await act(async () => vi.mocked(ConnectDotsAudio.prototype.playObject).mock.lastCall![2]!());
     expect(played).toEqual([1, 2, 3, 4, 5].map(n => getDotNumberSpeech(n).he));
   });
 
-  it('keeps the fresh-stroke instruction after an out-of-order touch between two strokes', async () => {
+  it('resumes a single contour from the last accepted point, not an unrelated future number', async () => {
     vi.spyOn(dotRecordedSpeechPlayer, 'play').mockResolvedValue();
     await render(['fish']);
     const board = host.querySelector<SVGSVGElement>('.living-dots__board')!;
@@ -165,9 +173,26 @@ describe('drawing round audio and navigation', () => {
     };
     await press('pointerdown', 1);
     await press('pointermove', 2);
+    await press('pointerup', 2);
     await press('pointerdown', 5);
-    expect(host.querySelector('.living-dots__status')?.textContent).toContain('מתחילים קו חדש ב־3');
-    await press('pointerdown', 3);
+    expect(host.querySelector('.living-dots__status')?.textContent).toContain('ממשיכים מנקודה 2');
+    await press('pointerdown', 2);
+    await press('pointermove', 3);
     expect(host.querySelector('[data-confirmed="3"]')).not.toBeNull();
+  });
+
+  it('guards a new run during a trace and from the album, and cancels outstanding round audio', async () => {
+    vi.spyOn(dotRecordedSpeechPlayer, 'play').mockResolvedValue();
+    const dialog = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await render(); await swipe(2);
+    const reset = [...host.querySelectorAll('button')].find(b => b.textContent === 'סבב חדש')!;
+    await act(() => reset.click());
+    expect(host.querySelector('[data-confirmed="2"]')).not.toBeNull();
+    await act(() => host.querySelector<HTMLButtonElement>('[aria-label^="אוסף המדבקות"]')!.click());
+    dialog.mockReturnValue(true);
+    await act(() => reset.click());
+    expect(host.querySelector('.living-dots__album')).toBeNull();
+    expect(host.querySelector('[data-stage="1"][data-confirmed="0"][data-drawing="sailboat"]')).not.toBeNull();
+    expect(complete).not.toHaveBeenCalled();
   });
 });

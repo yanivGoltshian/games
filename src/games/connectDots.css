@@ -20,6 +20,12 @@
   align-items: center; gap: 6px; padding: 8px clamp(8px, 3vw, 36px);
 }
 .living-dots__rail h1 { font-size: clamp(20px, 3vw, 30px); margin: 0; }
+.living-dots__rail { grid-template-columns: auto 1fr auto; }
+.living-dots__rail h1 { text-align: center; }
+@media (max-width: 380px) {
+  .living-dots__rail { padding-inline: 5px; gap: 3px; }
+  .living-dots__rail button.living-dots__small { font-size: 15px; padding-inline: 6px; }
+}
 .living-dots button { color: var(--sea-deep); font: inherit; font-weight: 750; cursor: pointer; }
 .living-dots__round-button, .living-dots__small {
   position: relative; display: inline-flex; align-items: center; justify-content: center; justify-self: start;
@@ -70,7 +76,7 @@
 .living-dots__album { min-height: 0; overflow-y: auto; padding: 4px clamp(14px, 4vw, 70px) 25px; text-align: center; }
 .living-dots__album p { margin: 5px 0 18px; font-size: 19px; }
 .living-dots__album ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 150px)); justify-content: center; padding: 0; gap: 12px; }
-.living-dots__album li button { width: 100%; padding: 5px 8px 8px; border: 2px solid #c5dcd2; border-radius: 19px; background: #fffdf2; }
+.living-dots__album li > * { box-sizing: border-box; width: 100%; padding: 5px 8px 8px; border: 2px solid #c5dcd2; border-radius: 19px; background: #fffdf2; }
 .living-dots__album li svg { display: block; width: 100%; }
 .living-dots[data-motion="reduced"] :is(.living-dots__departure, .living-dots__victory) { animation: none; }
 .living-dots[data-motion="reduced"] .living-dots__finished-ink { display: none; }

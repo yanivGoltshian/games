@@ -32,7 +32,7 @@ export function placeDotBoard(stage: number, points: readonly TracePoint[], star
     }
     if (!largest) break;
   }
-  return { x, y, artWidth, artHeight, anchors, layout: createDotLayout(stage, dots, RADIUS, starts) };
+  return { x, y, artWidth, artHeight, anchors, layout: createDotLayout(stage, dots, RADIUS, starts, anchors) };
 }
 
 export function visibleDotLabels(dots: readonly TracePoint[], next: number, guided = true): Set<number> {

@@ -132,7 +132,7 @@ describe('CaregiverPanel child name', () => {
     await act(async () => {
       root.render(
         <CaregiverPanel
-          progress={{ ...createInitialProgress(false, 1), dotStickers: ['fish', 'sailboat'] }}
+          progress={{ ...createInitialProgress(false, 1), dotStickers: ['lion', 'house'], dotStickerPoints: 22 }}
           onBack={() => undefined}
           onReset={() => undefined}
           onUpdateSettings={() => undefined}
@@ -142,7 +142,7 @@ describe('CaregiverPanel child name', () => {
 
     expect(container.querySelectorAll('.domain-progress-item')).toHaveLength(9);
     expect(container.textContent).toContain('2 ציורים באוסף');
-    expect(container.textContent).toContain('12 נקודות בציורים שהושלמו');
+    expect(container.textContent).toContain('22 נקודות בציורים שהושלמו');
     expect(container.textContent).not.toContain('משחקי תקשורת');
     expect(container.textContent).not.toContain('מוכנות תוכן');
   });

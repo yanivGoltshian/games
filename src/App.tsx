@@ -140,10 +140,11 @@ export default function App() {
       </main>
     );
   } else if (route.kind === 'game' && route.domain === 'connectDots') {
-    content = <ConnectDotsGame settings={progress.settings} stickers={progress.dotStickers}
+    content = <ConnectDotsGame settings={progress.settings} stickers={progress.dotStickers} savedRun={progress.dotRun}
+      onRunChange={dotRun => setProgress(current => ({ ...current, dotRun }))}
       onHintsChange={dotHints => updateSettings({ dotHints })}
       onBack={() => navigate('/')}
-      onComplete={(trace, drawingId) => setProgress(current => recordDotDrawing(current, trace, drawingId))} />;
+      onComplete={(trace, drawingId, runId) => setProgress(current => recordDotDrawing(current, trace, drawingId, runId))} />;
   } else if (route.kind === 'game' && route.domain !== 'connectDots') {
     const domainProgress = progress.domains[route.domain];
     const gameProps = {
