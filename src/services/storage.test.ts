@@ -6,6 +6,7 @@ import {
 } from '../games/connectDotsState';
 import { createDotRun } from '../domain/dotRun';
 import { DOT_DRAWINGS } from '../content/dotDrawings';
+import { stageDrawing } from '../games/stageDrawing';
 
 class MemoryStorage implements Storage {
   private readonly values = new Map<string, string>();
@@ -36,7 +37,7 @@ class MemoryStorage implements Storage {
 }
 
 function finishDrawing(stage: number, id: string) {
-  const dots = DOT_DRAWINGS.find(d => d.id === id)!.points.map((_, index) => ({ x: index * 64, y: 0 }));
+  const dots = stageDrawing(DOT_DRAWINGS.find(d => d.id === id)!, stage).points.map((_, index) => ({ x: index * 64, y: 0 }));
   const layout = createDotLayout(stage, dots, 24);
   const started = reduceDotTrace(createDotTraceState(stage), {
     type: 'down', isPrimary: true, pointerId: 1, at: dots[0]!,
@@ -67,7 +68,7 @@ describe('progress storage', () => {
     expect(run.completed).toBe(1);
     const next = run.order[run.completed]!;
     let updated = recordDotDrawing({ ...loaded, dotRun: run }, finishDrawing(2, next), next, run.id);
-    expect(updated.dotStickerPoints).toBe(12 + DOT_DRAWINGS.find(drawing => drawing.id === next)!.points.length);
+    expect(updated.dotStickerPoints).toBe(12 + 7);
     for (let win = 0; win < 9; win++) {
       updated = applyRoundResult(updated, 'letterPairs', { attempts: 2, concepts: ['letter-א', 'letter-ב'] }).progress;
     }
@@ -98,6 +99,7 @@ describe('progress storage', () => {
     expect(recordDotDrawing(profile, later, second, run.id)).toBe(profile);
 
     const win = finishDrawing(1, first);
+    expect(recordDotDrawing(profile, { ...win, confirmed: 7 }, first, run.id)).toBe(profile);
     const earned = recordDotDrawing(profile, win, first, run.id);
     expect(recordDotDrawing(earned, win, first, run.id)).toBe(earned);
     expect(earned.dotStickers).toEqual([first]);

@@ -8,6 +8,7 @@ import { useMeasuredSize } from '../components/useMeasuredSize';
 import { type DragItemState, useToddlerDrag } from '../components/drag/useToddlerDrag';
 import { puzzleScenes } from '../content/concepts';
 import { gameMeta } from '../content/games';
+import { nextFeedbackKey } from '../content/shortFeedback';
 import { buildPuzzleMissModelLine } from '../content/feedbackSpeech';
 import { generatePuzzleRound, getPuzzleRoundSignature } from '../domain/rounds';
 import { soundService } from '../services/sound';
@@ -225,7 +226,7 @@ export function PuzzleGame({
         setCelebration({
           seed: `puzzle-${round.scene.id}-${nextAttempts}`,
           tier: summary.milestone ? 'milestone' : 'standard',
-          recommendation: summary.recommendation,
+          feedbackKey: nextFeedbackKey(pendingPuzzleLevelRef.current > puzzleLevel),
         });
       }
       return true;

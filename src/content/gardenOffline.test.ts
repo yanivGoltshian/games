@@ -17,7 +17,7 @@ it.each(['navigate', 'same-origin'] as const)('reads only this build during an o
   expect(await result.text()).toBe('current');
 });
 
-it.each(['fresh', 'v32', 'v33', 'v34', 'v35', 'v36', 'v37', 'v38', 'v39', 'v40'])('installs a fresh story catalog without stranding old Garden tabs (upgrade=%s)', async (upgrade) => {
+it.each(['fresh', 'v32', 'v33', 'v34', 'v35', 'v36', 'v37', 'v38', 'v39', 'v40', 'v41'])('installs a fresh story catalog without stranding old Garden tabs (upgrade=%s)', async (upgrade) => {
   const install = new Map<string, (event: { waitUntil: (p: Promise<void>) => void }) => void>();
   const self = { addEventListener: install.set.bind(install), skipWaiting: vi.fn() };
   const fresh = { version: 2, entries: { question: 'corrected', story: 'new' } };
@@ -56,7 +56,7 @@ it.each(['fresh', 'v32', 'v33', 'v34', 'v35', 'v36', 'v37', 'v38', 'v39', 'v40']
   expect(JSON.parse(stored.get('/speech/manifest.json?rev=dot-numbers-v2')!)).toEqual(fresh);
   expect(JSON.parse(stored.get('/speech/manifest.json?rev=dot-numbers-v3')!)).toEqual(fresh);
   expect(JSON.parse(stored.get('/speech/manifest.json?rev=letter-pairs-v1')!)).toEqual(fresh);
-  for (const pack of ['letter-pairs-names-he-v2', 'short-feedback-v1']) {
+  for (const pack of ['letter-pairs-names-he-v2', 'short-feedback-v1', 'letter-pairs-names-he-v3', 'short-feedback-v2']) {
     expect(stored.get(`/speech/${pack}.json`)).toBe('bundled');
     expect(stored.get(`/speech/${pack}.mp3`)).toBe('bundled');
   }

@@ -1,15 +1,14 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react';
 import { CelebrationArt } from '../art/celebrations';
-import { shortFeedback } from '../content/shortFeedback';
+import { shortFeedback, type FeedbackKey } from '../content/shortFeedback';
 import type { PraiseTier } from '../content/praise';
 import type { InteractionMediaScope } from '../domain/interactionMedia';
-import type { LevelRecommendation, ToddlerSettings } from '../domain/types';
+import type { ToddlerSettings } from '../domain/types';
 import { selectCelebrationVariant, type CelebrationVariant } from '../games/celebrationVariants';
 import {
   createInteractionMediaUnits,
@@ -35,7 +34,7 @@ export interface SuccessOverlayProps {
     scope: InteractionMediaScope;
   };
   tier: PraiseTier;
-  recommendation: LevelRecommendation | null;
+  feedbackKey: FeedbackKey;
   celebrationVariant?: CelebrationVariant;
   soundVariant?: 'standard' | 'memory';
   soundTiming?: 'start' | 'after-speech';
@@ -60,7 +59,7 @@ export function SuccessOverlay({
   beforeSpeech,
   coordinatedSpeech,
   tier,
-  recommendation,
+  feedbackKey,
   celebrationVariant: celebrationVariantOverride,
   soundVariant = 'standard',
   soundTiming = 'start',
@@ -77,10 +76,9 @@ export function SuccessOverlay({
     return nextVariant;
   });
   advanceRef.current = onAdvance;
-  const acknowledgement = useMemo(
-    () => shortFeedback(recommendation ? 'level' : 'win', settings),
-    [recommendation, settings],
-  );
+  const latestSettings = useRef(settings);
+  latestSettings.current = settings;
+  const [acknowledgement] = useState(() => shortFeedback(feedbackKey, settings));
   const advanceOnce = useCallback((interruptSpeech = false) => {
     if (advancedRef.current) {
       return;
@@ -113,6 +111,7 @@ export function SuccessOverlay({
         return;
       }
       feedbackPlayed = true;
+      const settings = latestSettings.current;
       if (soundVariant === 'memory') {
         soundService.playMemoryComplete(settings);
         soundService.vibrate(settings, [16, 40, 16]);
@@ -156,13 +155,13 @@ export function SuccessOverlay({
           source: 'automatic',
           scope: coordinatedSpeech.scope,
           audioClass: 'mandatory',
-          settings,
+          settings: latestSettings.current,
           units: createInteractionMediaUnits(coordinatedSpeech.scope, [acknowledgement]),
         });
       } else {
         await speechService.speakAcknowledgement(
           acknowledgement,
-          settings,
+          latestSettings.current,
           {
             scope,
             key: `success:${seed}`,
@@ -208,7 +207,6 @@ export function SuccessOverlay({
     acknowledgement,
     scope,
     seed,
-    settings,
     soundTiming,
     soundVariant,
     tier,

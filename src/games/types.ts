@@ -1,6 +1,5 @@
 import type {
   DomainProgress,
-  LevelRecommendation,
   ProgressUpdateSummary,
   RecordedRound,
   ToddlerSettings,
@@ -8,6 +7,7 @@ import type {
 import type { CelebrationVariant } from './celebrationVariants';
 import type { SpeechResult, SpeechStatus } from '../services/speech';
 import type { PraiseTier } from '../content/praise';
+import type { FeedbackKey } from '../content/shortFeedback';
 import type { InteractionMediaScope } from '../domain/interactionMedia';
 
 export interface ToddlerGameProps {
@@ -29,7 +29,7 @@ export interface CelebrationInfo {
     scope: InteractionMediaScope;
   };
   tier: PraiseTier;
-  recommendation: LevelRecommendation | null;
+  feedbackKey: FeedbackKey;
   celebrationVariant?: CelebrationVariant;
   soundVariant?: 'standard' | 'memory';
   soundTiming?: 'start' | 'after-speech';

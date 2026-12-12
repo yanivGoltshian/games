@@ -53,7 +53,7 @@ describe('automatic success transition', () => {
         scope="game:number-pairs"
         seed="level-up"
         tier="milestone"
-        recommendation={{ currentLevel: 1, nextLevel: 2 }}
+        feedbackKey="level"
         onAdvance={() => undefined}
       />,
     );
@@ -108,21 +108,21 @@ describe('automatic success transition', () => {
     document.body.append(container);
     const root = createRoot(container);
 
-    await act(async () => {
-      root.render(
+    const renderMoment = () => root.render(
         <SuccessOverlay
-          settings={settings}
+          settings={{ ...settings }}
           scope="game:memory"
           seed="memory-finale"
           tier="standard"
-          recommendation={null}
+          feedbackKey="win"
           celebrationVariant="memory-fireworks"
           soundVariant="memory"
           soundTiming="after-speech"
           onAdvance={() => undefined}
         />,
       );
-    });
+    await act(renderMoment);
+    await act(renderMoment);
 
     expect(doubles.speakAcknowledgement).toHaveBeenCalledTimes(1);
     expect(doubles.speakAcknowledgement).toHaveBeenCalledWith(
@@ -163,7 +163,7 @@ describe('automatic success transition', () => {
           scope="game:memory"
           seed="memory-delayed-fanfare"
           tier="standard"
-          recommendation={null}
+          feedbackKey="win"
           celebrationVariant="memory-fireworks"
           soundVariant="memory"
           soundTiming="after-speech"
@@ -217,7 +217,7 @@ describe('automatic success transition', () => {
           scope="game:memory"
           seed="memory-liveness-fanfare"
           tier="standard"
-          recommendation={null}
+          feedbackKey="win"
           celebrationVariant="memory-fireworks"
           soundVariant="memory"
           soundTiming="after-speech"
@@ -277,7 +277,7 @@ describe('automatic success transition', () => {
           seed="memory-final-card-timeout"
           beforeSpeech={beforeSpeech}
           tier="standard"
-          recommendation={null}
+          feedbackKey="win"
           celebrationVariant="memory-fireworks"
           soundVariant="memory"
           soundTiming="after-speech"

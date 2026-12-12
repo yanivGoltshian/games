@@ -4,6 +4,11 @@ import type { DotRun } from './types';
 
 const catalogIds = new Set<string>(DOT_DRAWINGS.map(drawing => drawing.id));
 
+export function dotCountForStage(stage: number): number {
+  if (!Number.isSafeInteger(stage) || stage < 1) throw new RangeError('Expected a positive drawing stage.');
+  return Math.min(20, 5 + (stage - 1) * 2);
+}
+
 export function readDotRun(value: unknown): DotRun | undefined {
   if (!value || typeof value !== 'object' || !('id' in value) || typeof value.id !== 'string' || !value.id
     || !('order' in value) || !Array.isArray(value.order) || value.order.length !== catalogIds.size

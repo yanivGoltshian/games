@@ -1,6 +1,11 @@
 // Observe the network source of actual decoded/played samples. Never replace
 // playback or inject a voice, microphone, system speech or synthetic events.
 export function installAudioTrace() {
+  window.liveSpeech = [];
+  if (window.speechSynthesis) {
+    const speak = window.speechSynthesis.speak.bind(window.speechSynthesis);
+    window.speechSynthesis.speak = utterance => { window.liveSpeech.push(utterance.text); return speak(utterance); };
+  }
   const origins = new WeakMap();
   const read = Response.prototype.arrayBuffer;
   Response.prototype.arrayBuffer = async function (...args) {

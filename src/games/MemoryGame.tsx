@@ -5,6 +5,7 @@ import { GameShell } from '../components/GameShell';
 import { cardPressFeedback } from '../components/cardPressFeedback';
 import { getMemoryConcept, MEMORY_GARDEN_ART } from '../content/memoryGarden';
 import { gameMeta } from '../content/games';
+import { nextFeedbackKey } from '../content/shortFeedback';
 import { MEMORY_MAX_LEVEL } from '../domain/progression';
 import { generateMemoryRound, getMemoryRoundSignature } from '../domain/rounds';
 import type { DomainLevel } from '../domain/types';
@@ -189,7 +190,7 @@ export function MemoryGame({
           seed: `memory-${round.pairConceptIds.join('-')}-${nextAttempts}`,
           ...(secondLabelPromise ? { beforeSpeech: secondLabelPromise } : {}),
           tier: summary.milestone ? 'milestone' : 'standard',
-          recommendation: summary.recommendation,
+          feedbackKey: nextFeedbackKey(visitLevel < MEMORY_MAX_LEVEL),
           celebrationVariant: 'memory-fireworks',
           soundVariant: 'memory',
           soundTiming: 'after-speech',

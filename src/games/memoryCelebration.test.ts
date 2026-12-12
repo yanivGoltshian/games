@@ -16,7 +16,7 @@ import type { CelebrationInfo } from './types';
 const celebration: CelebrationInfo = {
   seed: 'final-pair',
   tier: 'standard',
-  recommendation: null,
+  feedbackKey: 'win',
 };
 
 describe('memory final-pair reveal', () => {

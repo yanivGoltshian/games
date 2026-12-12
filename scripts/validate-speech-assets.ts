@@ -437,8 +437,8 @@ for (const [src, entries] of expectedSpriteEntries.map(([spriteSrc]) => (
 console.log(`Validated ${actualKeys.length} manifest clips and ${sprites.size} 24 kHz mono sprites.`);
 
 for (const [pack, keys] of [
-  ['letter-pairs-names-he-v2', HEBREW_LETTERS.map(l => `he-IL\0${l.glyph}`)],
-  ['short-feedback-v1', locales.flatMap(locale => Object.keys(SHORT_FEEDBACK).map(key => `${locale}\0${key}`))],
+  ['letter-pairs-names-he-v3', HEBREW_LETTERS.map(l => `he-IL\0${l.glyph}`)],
+  ['short-feedback-v2', locales.flatMap(locale => Object.keys(SHORT_FEEDBACK).map(key => `${locale}\0${key}`))],
 ] as const) {
   const { entries, version } = JSON.parse(readFileSync(resolve(speechDirectory, `${pack}.json`), 'utf8')) as RecordedSpeechManifest;
   if (version !== 2 || Object.keys(entries).length !== keys.length || !keys.every(key => Object.hasOwn(entries, key))) {

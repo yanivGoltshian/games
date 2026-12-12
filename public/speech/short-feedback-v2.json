@@ -1,0 +1,65 @@
+{
+  "version": 2,
+  "entries": {
+    "he-IL\u0000win": {
+      "src": "/speech/short-feedback-v2.mp3",
+      "offset": 0.0,
+      "duration": 1.055
+    },
+    "he-IL\u0000level": {
+      "src": "/speech/short-feedback-v2.mp3",
+      "offset": 1.195,
+      "duration": 1.15
+    },
+    "he-IL\u0000yes": {
+      "src": "/speech/short-feedback-v2.mp3",
+      "offset": 2.485,
+      "duration": 1.82
+    },
+    "he-IL\u0000lovely": {
+      "src": "/speech/short-feedback-v2.mp3",
+      "offset": 4.445,
+      "duration": 1.045
+    },
+    "en-US\u0000win": {
+      "src": "/speech/short-feedback-v2.mp3",
+      "offset": 5.63,
+      "duration": 0.935
+    },
+    "en-US\u0000level": {
+      "src": "/speech/short-feedback-v2.mp3",
+      "offset": 6.705,
+      "duration": 1.155
+    },
+    "en-US\u0000yes": {
+      "src": "/speech/short-feedback-v2.mp3",
+      "offset": 8.0,
+      "duration": 1.46
+    },
+    "en-US\u0000lovely": {
+      "src": "/speech/short-feedback-v2.mp3",
+      "offset": 9.6,
+      "duration": 0.755
+    },
+    "en-GB\u0000win": {
+      "src": "/speech/short-feedback-v2.mp3",
+      "offset": 10.495,
+      "duration": 0.945
+    },
+    "en-GB\u0000level": {
+      "src": "/speech/short-feedback-v2.mp3",
+      "offset": 11.58,
+      "duration": 1.14
+    },
+    "en-GB\u0000yes": {
+      "src": "/speech/short-feedback-v2.mp3",
+      "offset": 12.86,
+      "duration": 1.445
+    },
+    "en-GB\u0000lovely": {
+      "src": "/speech/short-feedback-v2.mp3",
+      "offset": 14.445,
+      "duration": 0.73
+    }
+  }
+}

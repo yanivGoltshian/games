@@ -9,15 +9,19 @@ import { ConnectDotsAudio } from '../services/connectDotsAudio';
 import { dotRecordedSpeechPlayer } from '../services/dotRecordedSpeech';
 import { shortFeedbackPlayer } from '../services/recordedSpeech';
 import { ConnectDotsGame } from './ConnectDotsGame';
+import { SHORT_FEEDBACK, type FeedbackKey } from '../content/shortFeedback';
+import type * as DrawingCatalog from '../content/dotDrawings';
 
 // Collinear geometry makes ONE native move cross four targets; the real
 // catalog is exercised by dotBoardLayout and the Chrome touch journey.
-vi.mock('../content/dotDrawings', () => ({
+vi.mock('../content/dotDrawings', async importOriginal => ({
+  ...await importOriginal<typeof DrawingCatalog>(),
   DOT_PAPER: { width: 160, height: 105 },
   DOT_ARCHIVED_STICKERS: [],
   DOT_DRAWINGS: ['fish', 'sailboat'].map((id, stage) => ({
     id, nameHe: id === 'fish' ? 'דג' : 'סירה', soundId: id, starts: [0], closed: false, segments: ['M0 50'], outline: 'M0 50L100 50',
     points: Array.from({ length: 5 + 2 * stage }, (_, i) => ({ x: 8 + i * (stage ? 14 : 21), y: 50 })),
+    start: [12, 50], contour: [[35, 50], [58, 50], [81, 50], [104, 50], [127, 50], [148, 50], [12, 50]],
   })),
 }));
 vi.mock('../art/DotDrawingArt', () => ({ DotDrawingArt: () => <g /> }));
@@ -78,7 +82,7 @@ describe('drawing round audio and navigation', () => {
     const cancel = vi.spyOn(dotRecordedSpeechPlayer, 'cancel');
     await render(); await swipe();
     expect(complete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ confirmed: 5, phase: 'complete' }), 'fish', 'initial');
-    expect(host.querySelector('.living-dots__victory')?.textContent).toContain('כָּל הַכָּבוֹד!');
+    expect(Object.values(SHORT_FEEDBACK).map(f => f.he)).toContain(host.querySelector('.living-dots__victory strong')?.textContent);
     expect(ConnectDotsAudio.prototype.playSuccess).toHaveBeenCalledOnce();
     expect(ConnectDotsAudio.prototype.playObject).not.toHaveBeenCalled();
     if (mode === 'manual') await act(() => {
@@ -127,7 +131,9 @@ describe('drawing round audio and navigation', () => {
     expect(ConnectDotsAudio.prototype.playObject).not.toHaveBeenCalled();
     expect(played.mock.calls.map(([c]) => [c.text, c.locale, c.volume])).toEqual(
       [...early, DOT_ENCOURAGEMENT.oneLeft.he, getDotNumberSpeech(5).he].map(text => [text, 'he-IL', .6]));
-    expect(shortFeedbackPlayer.play).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: 'win', locale: mode === 'en' ? 'en-US' : 'he-IL', volume: .6 }));
+    const key = vi.mocked(shortFeedbackPlayer.play).mock.calls[0]![0].text as FeedbackKey;
+    expect(host.querySelector('.living-dots__victory strong')?.textContent).toBe(SHORT_FEEDBACK[key][mode === 'en' ? 'en' : 'he']);
+    expect(shortFeedbackPlayer.play).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: key, locale: mode === 'en' ? 'en-US' : 'he-IL', volume: .6 }));
   });
 
   it('turns off answer styling and coaching without resetting an active stroke', async () => {

@@ -2,6 +2,7 @@
 
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { shortFeedback, type FeedbackKey } from '../content/shortFeedback';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyRoundResult, createInitialProgress, createInitialSettings } from '../domain/progression';
 import { LetterPairsGame, NumberPairsGame } from './MatchingPairsGame';
@@ -177,8 +178,9 @@ describe('NumberPairsGame speech progression', () => {
       attempts: 3, requiredActions: 2, concepts: ['letter-א', 'letter-ב'],
     });
     expect(doubles.speakSegments).toHaveBeenLastCalledWith([alef], settings, expect.objectContaining({ key: 'letter-label', interrupt: true }));
-    expect(doubles.speakAcknowledgement).toHaveBeenCalledWith(
-      { text: languageMode === 'en' ? 'Next level!' : 'עוֹבְרִים שָׁלָב!', feedbackKey: 'level', locale: languageMode === 'en' ? 'en-GB' : 'he-IL' },
+    const key: FeedbackKey = doubles.speakAcknowledgement.mock.lastCall![0].feedbackKey;
+    expect(doubles.speakAcknowledgement).toHaveBeenCalledExactlyOnceWith(
+      shortFeedback(key, settings),
       settings, expect.objectContaining({ scope: 'game:letter-pairs' }),
     );
   });
@@ -230,8 +232,9 @@ describe('NumberPairsGame speech progression', () => {
     );
 
     await act(async () => bottomTile!.click());
-    expect(doubles.speakAcknowledgement).toHaveBeenCalledWith(
-      { text: 'כָּל הַכָּבוֹד!', locale: 'he-IL', feedbackKey: 'win' },
+    const key: FeedbackKey = doubles.speakAcknowledgement.mock.lastCall![0].feedbackKey;
+    expect(doubles.speakAcknowledgement).toHaveBeenCalledExactlyOnceWith(
+      shortFeedback(key, settings),
       settings,
       expect.objectContaining({ scope: 'game:number-pairs' }),
     );

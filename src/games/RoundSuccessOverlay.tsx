@@ -38,7 +38,7 @@ export function RoundSuccessOverlay({
         ? { coordinatedSpeech: celebration.coordinatedSpeech }
         : {})}
       tier={celebration.tier}
-      recommendation={celebration.recommendation}
+      feedbackKey={celebration.feedbackKey}
       {...(celebration.celebrationVariant
         ? { celebrationVariant: celebration.celebrationVariant }
         : {})}

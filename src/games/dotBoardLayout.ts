@@ -12,6 +12,18 @@ export function placeDotBoard(stage: number, points: readonly TracePoint[], star
   const anchors = points.map(p => ({ x: x + p.x / 100 * artWidth, y: y + p.y / 100 * artHeight }));
   const dots = anchors.map(p => ({ x: clamp(p.x, width), y: clamp(p.y, height) }));
 
+  // Stagger a dense straight edge inward before separating labels. Pushing
+  // collinear labels along a wall can reverse their order on the pencil line.
+  for (let i = 1; i < anchors.length - 1; i += 2) {
+    const a = anchors[i - 1]!, b = anchors[i]!, c = anchors[i + 1]!;
+    const ab = Math.hypot(b.x - a.x, b.y - a.y), bc = Math.hypot(c.x - b.x, c.y - b.y);
+    const gap = Math.min(ab, bc), length = Math.hypot(c.x - a.x, c.y - a.y);
+    if (!length || gap >= CLEARANCE || length < .99 * (ab + bc)) continue;
+    const nx = (c.y - a.y) / length, ny = (a.x - c.x) / length;
+    const inward = nx * (width / 2 - b.x) + ny * (height / 2 - b.y) >= 0 ? 1 : -1;
+    const offset = inward * Math.sqrt(CLEARANCE ** 2 - gap ** 2);
+    dots[i] = { x: clamp(b.x + nx * offset, width), y: clamp(b.y + ny * offset, height) };
+  }
   // Keep the illustration fixed. Only colliding nearby number badges move;
   // distant-in-sequence badges can share space, but never at the same time.
   for (let pass = 0; pass < 100; pass++) {

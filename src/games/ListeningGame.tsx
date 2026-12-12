@@ -4,6 +4,7 @@ import { GameShell } from '../components/GameShell';
 import { cardPressFeedback } from '../components/cardPressFeedback';
 import { learningConcepts } from '../content/concepts';
 import { gameMeta } from '../content/games';
+import { nextFeedbackKey } from '../content/shortFeedback';
 import { generateListeningRound, getListeningRoundSignature } from '../domain/rounds';
 import { soundService } from '../services/sound';
 import { buildPhraseSegments, speechService } from '../services/speech';
@@ -70,7 +71,7 @@ export function ListeningGame({
       setCelebration({
         seed: `listening-${round.targetId}-${nextAttempts}`,
         tier: summary.milestone ? 'milestone' : 'standard',
-        recommendation: summary.recommendation,
+        feedbackKey: nextFeedbackKey(summary.leveledUp),
       });
       return;
     }

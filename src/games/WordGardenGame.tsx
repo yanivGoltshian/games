@@ -10,7 +10,7 @@ import { readAppLifecycleState, subscribeAppLifecycle } from '../platform/useApp
 import { soundService } from '../services/sound';
 import type { SpeechSegment } from '../services/speech';
 import { recordedSpeechPlayer, shortFeedbackPlayer } from '../services/recordedSpeech';
-import { shortFeedback } from '../content/shortFeedback';
+import { nextFeedbackKey, shortFeedback, type FeedbackKey } from '../content/shortFeedback';
 import { playGardenVoice } from '../services/gardenVoiceMedia';
 import { readGardenVoice } from '../services/gardenVoiceStorage';
 import type { ToddlerGameProps } from './types';
@@ -169,7 +169,8 @@ export function WordGardenGame({ settings, mediaReady, onBack, onCompleteRound }
   const nextButton = useRef<HTMLButtonElement>(null);
   const focusOnChange = useRef(false);
   const pendingWord = useRef<0 | 1 | 2 | null>(null);
-  const acknowledgeNext = useRef(false);
+  const grewLevel = useRef(false);
+  const acknowledgeNext = useRef<FeedbackKey | null>(null);
   const contact = useRef<{ id: number; x: number; y: number; cancelled: boolean } | null>(null);
   const [pressed, setPressed] = useState(false);
   const stopTrainSound = useRef<(() => void) | undefined>(undefined);
@@ -225,8 +226,9 @@ export function WordGardenGame({ settings, mediaReady, onBack, onCompleteRound }
     const question = index === 3 ? GARDEN_SENTENCE_QUESTION : sentence.questions[index];
     void (async () => {
       if (index === 0 && acknowledgeNext.current) {
-        acknowledgeNext.current = false;
-        await playNarrator(shortFeedback('level', settings), settings.soundLevel, signal);
+        const key = acknowledgeNext.current;
+        acknowledgeNext.current = null;
+        await playNarrator(shortFeedback(key, settings), settings.soundLevel, signal);
         if (signal.aborted) return;
       }
       if (previousWord !== null) await speak(currentWords[previousWord], 'word');
@@ -293,7 +295,7 @@ export function WordGardenGame({ settings, mediaReady, onBack, onCompleteRound }
     step.current = (index + 1) as Part;
     setPart(step.current);
     if (index === 2) {
-      onCompleteRound({ attempts: 3, requiredActions: 3, concepts: [`garden-${sentence.id}`] });
+      grewLevel.current = onCompleteRound({ attempts: 3, requiredActions: 3, concepts: [`garden-${sentence.id}`] }).leveledUp;
     }
   };
   const touchStart = (event: CardPointer<HTMLButtonElement>) => {
@@ -323,7 +325,7 @@ export function WordGardenGame({ settings, mediaReady, onBack, onCompleteRound }
     cancel();
     soundService.playTap(settings);
     step.current = 0;
-    acknowledgeNext.current = voiceEnabled;
+    acknowledgeNext.current = voiceEnabled ? nextFeedbackKey(grewLevel.current) : null;
     modeled.current = null;
     pendingWord.current = null;
     focusOnChange.current = keyboard;
