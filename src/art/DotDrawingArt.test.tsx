@@ -1,23 +1,25 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { DOT_DRAWINGS } from '../content/dotDrawings';
+import { DOT_ARCHIVED_STICKERS, DOT_DRAWINGS } from '../content/dotDrawings';
 import { DotDrawingArt } from './DotDrawingArt';
 
 describe('dot drawing art', () => {
   it('renders actual ink clues, articulated colored subjects and static stickers for the entire catalog', () => {
-    for (const { id, soundId, ornaments } of DOT_DRAWINGS) {
+    for (const { id, soundId, outline } of DOT_DRAWINGS) {
       const render = (mode: 'hint' | 'reveal' | 'sticker') =>
         renderToStaticMarkup(<svg><DotDrawingArt id={id} mode={mode} /></svg>).slice(5,-6);
       const hint = render('hint'), reveal = render('reveal'), sticker = render('sticker');
       expect(hint).toContain('dot-clues');
-      expect(hint).toContain('<path');
+      expect(hint).toContain(`class="dot-art__pencil" d="${outline}"`);
+      expect(hint.split('dot-clues')[1]).toMatch(/<(path|ellipse|circle)/);
+      expect(hint).toContain('data-motion="off"');
       expect(hint).not.toContain('dot-paint-in');
       expect(reveal).toContain(`data-subject="${soundId}"`);
       expect(reveal).toContain('data-part=');
       expect(reveal).toContain('data-motion="on"');
       expect(sticker).toContain('data-motion="off"');
       expect(sticker).not.toMatch(/<svg|<image|<text|<animate/);
-      for (const o of ornaments) expect(sticker).toContain(`d="${o.path}"`);
+      expect(sticker).toContain(`d="${outline}"`);
     }
   });
 
@@ -26,21 +28,23 @@ describe('dot drawing art', () => {
     expect(render(true)).toBe(render(false).replace('data-motion="on"','data-motion="off"'));
   });
 
-  it('registers the advanced sail-climb and keel centers to their painted edges', () => {
-    const boat = DOT_DRAWINGS.find(s => s.id === 'sailboat-waves')!;
-    const xml = renderToStaticMarkup(<svg><DotDrawingArt id={boat.id} mode="sticker" /></svg>);
-    const perimeter = boat.points.slice(0,boat.starts[1]).map(p=>({x:p.x*1.6,y:p.y*1.05}));
-    for (const [part, offset, targets] of [
-      ['foresail', 0, perimeter.filter(p=>p.x<70 && p.y<60)],
-      ['hull', 2, perimeter.filter(p=>Math.abs(p.y-89)<.01)],
-    ] as const) {
-      const points = new RegExp(`data-part="${part}" points="([^"]+)"`).exec(xml)![1]!.split(' ').map(v=>v.split(',').map(Number));
-      const [a,b] = points.slice(offset,offset+2);
-      const dx = b![0]!-a![0]!, dy = b![1]!-a![1]!;
-      expect(targets.length).toBeGreaterThan(1);
-      for (const p of targets) {
-        expect(Math.abs(dx*(p.y-a![1]!)-dy*(p.x-a![0]!))/Math.hypot(dx,dy)).toBeLessThan(1);
-      }
+  it('still paints original collected scenes, but never shows a companion in their playable subject', () => {
+    for (const { id, ornaments } of DOT_ARCHIVED_STICKERS) {
+      const sticker = renderToStaticMarkup(<svg><DotDrawingArt id={id} mode="sticker" /></svg>);
+      expect(sticker).toContain('data-motion="off"');
+      for (const ornament of ornaments) expect(sticker).toContain(`d="${ornament.path}"`);
+      if (id === 'weather') expect(sticker).toContain('passing-rain-cloud');
+    }
+    const plane = renderToStaticMarkup(<svg><DotDrawingArt id="airplane" mode="reveal" /></svg>);
+    const cloud = DOT_ARCHIVED_STICKERS.find(s => s.id === 'airplane-cloud')!.ornaments[0]!;
+    expect(plane).not.toContain(`d="${cloud.path}"`);
+  });
+
+  it('gives each new subject its own identifying reveal rather than a recolored stock figure', () => {
+    for (const [id,part] of [['lion','whiskered-muzzle'],['snail','spiral-shell'],['turtle','plated-shell'],['balloon','woven-basket']] as const) {
+      const xml = renderToStaticMarkup(<svg><DotDrawingArt id={id} mode="reveal" reducedMotion /></svg>);
+      expect(xml).toContain(`data-part="${part}"`);
+      expect(xml).toContain('data-motion="off"');
     }
   });
 

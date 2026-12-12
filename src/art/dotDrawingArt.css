@@ -1,3 +1,9 @@
+.dot-art__pencil {
+  fill: none;
+  stroke: #8ca5a0;
+  stroke-width: 1.15;
+}
+
 /* Plain markup is the resting frame. Only a mounted reveal can play; a
    sticker, a clue, or a requested reduction never briefly starts a loop. */
 @media (prefers-reduced-motion: no-preference) {
