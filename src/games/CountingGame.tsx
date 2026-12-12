@@ -4,6 +4,7 @@ import { GameShell } from '../components/GameShell';
 import { cardPressFeedback } from '../components/cardPressFeedback';
 import { getCountingQuantityPhrase, type CountingConceptId } from '../content/countingQuantity';
 import { gameMeta } from '../content/games';
+import { nextFeedbackKey } from '../content/shortFeedback';
 import { buildCountingMissModel, getCountingLayout } from '../domain/countingFeedback';
 import {
   NUMBER_WORDS_EN,
@@ -213,7 +214,7 @@ export function CountingGame({
           },
         },
         tier: summary.milestone ? 'milestone' : 'standard',
-        recommendation: summary.recommendation,
+        feedbackKey: nextFeedbackKey(summary.leveledUp),
       });
       return;
     }

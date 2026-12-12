@@ -50,7 +50,7 @@ describe('Word Garden sentence train', () => {
     mocks.train.mockReset();
     vi.mocked(makeGardenVisit).mockClear();
     mocks.avatar = 'blob:locally-selected-avatar';
-    onCompleteRound.mockReset();
+    onCompleteRound.mockReset().mockReturnValue({ leveledUp: false });
   });
   afterEach(async () => {
     await act(async () => root?.unmount());
@@ -278,7 +278,7 @@ describe('Word Garden sentence train', () => {
     expect(container.querySelectorAll('.sentence-train__next')).toHaveLength(1);
     expect(mocks.feedback).not.toHaveBeenCalled();
     await tap(next());
-    expect(mocks.feedback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: 'level', locale: 'he-IL' }));
+    expect(mocks.feedback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: expect.stringMatching(/^(win|yes|lovely)$/), locale: 'he-IL' }));
     expect(board().getAttribute('data-sentence')).toBe('banana-peel');
     expect(target().dataset.gardenPart).toBe('actor');
   });

@@ -10,7 +10,8 @@ import { useAppLifecycle } from '../platform/useAppLifecycle';
 import { createDotTraceState, reduceDotTrace, type DotTraceState } from './connectDotsState';
 import { placeDotBoard, visibleDotLabels } from './dotBoardLayout';
 import { useDotAudio } from './useDotAudio';
-import { shortFeedback } from '../content/shortFeedback';
+import { nextFeedbackKey, shortFeedback } from '../content/shortFeedback';
+import { stageDrawing } from './stageDrawing';
 import './connectDots.css';
 
 type Props = {
@@ -39,6 +40,8 @@ export function ConnectDotsGame({ settings, stickers, savedRun, onRunChange, onC
   useEffect(() => { if (!savedRun) onRunChange(initial); }, [savedRun, initial, onRunChange]);
   const [visit, setVisit] = useState(() => ({ stage: Math.min(run.completed + 1, run.order.length), key: 0, replay: false }));
   const [album, setAlbum] = useState(run.completed === run.order.length);
+  const subject = DOT_DRAWINGS.find(d => d.id === run.order[visit.stage - 1])!;
+  const drawing = useMemo(() => stageDrawing(subject, visit.stage), [subject, visit.stage]);
   const [gain, setGain] = useState(1);
   const volume = settings.quietMode ? 0 : settings.soundLevel * gain;
   const guided = settings.dotHints !== false;
@@ -77,8 +80,8 @@ export function ConnectDotsGame({ settings, stickers, savedRun, onRunChange, onC
         <SpeakerIconArt />{!volume && <i aria-hidden="true" />}
       </button></div>
     </header>
-    <DrawingRound key={`${run.id}:${visit.key}`} stage={visit.stage} drawing={DOT_DRAWINGS.find(d => d.id === run.order[visit.stage - 1])!}
-      paused={album} volume={volume} guided={guided} acknowledgement={shortFeedback('win', settings)}
+    <DrawingRound key={`${run.id}:${visit.key}`} stage={visit.stage} drawing={drawing}
+      paused={album} volume={volume} guided={guided} settings={settings}
       reducedMotion={settings.reducedMotion} onComplete={(trace, id) => { if (!visit.replay) onComplete(trace, id, run.id); }} onAdvance={advance}
       onRestart={() => open(visit.stage, visit.replay)} onAlbum={() => setAlbum(true)}
       collected={stickers.length} nextIsAlbum={visit.replay || visit.stage === run.order.length} />
@@ -98,12 +101,13 @@ export function ConnectDotsGame({ settings, stickers, savedRun, onRunChange, onC
   </main>;
 }
 
-function DrawingRound({ stage, drawing, paused, volume, guided, acknowledgement, reducedMotion, onComplete, onAdvance, onRestart, onAlbum, collected, nextIsAlbum }: {
+function DrawingRound({ stage, drawing, paused, volume, guided, settings, reducedMotion, onComplete, onAdvance, onRestart, onAlbum, collected, nextIsAlbum }: {
   stage: number; drawing: Drawing; paused: boolean; volume: number; guided: boolean; reducedMotion: boolean; collected: number; nextIsAlbum: boolean;
-  acknowledgement: ReturnType<typeof shortFeedback>;
+  settings: ToddlerSettings;
   onComplete: (trace: DotTraceState, id: string) => void; onAdvance: () => void; onRestart: () => void; onAlbum: () => void;
 }) {
   const [trace, setTrace] = useState(() => createDotTraceState(stage));
+  const [praise, setPraise] = useState('');
   const current = useRef(trace);
   const area = useRef<HTMLDivElement>(null);
   const size = useMeasuredSize(area, !paused);
@@ -137,8 +141,11 @@ function DrawingRound({ stage, drawing, paused, volume, guided, acknowledgement,
     if (before === after) return;
     commit(after);
     if (after.phase === 'complete' && before.phase !== 'complete') {
+      const key = nextFeedbackKey(!nextIsAlbum);
+      const acknowledgement = shortFeedback(key, settings);
+      setPraise(acknowledgement.text);
       audio.celebrate({ text: getDotNumberSpeech(after.confirmed).he,
-        after: { text: 'win', locale: acknowledgement.locale, praise: true, deadline: performance.now() + revealMs } });
+        after: { text: key, locale: acknowledgement.locale, praise: true, deadline: performance.now() + revealMs } });
       onComplete(after, drawing.id);
     } else if (after.confirmed > before.confirmed) {
       setGuide(false);
@@ -257,7 +264,7 @@ function DrawingRound({ stage, drawing, paused, volume, guided, acknowledgement,
                 activateNumber(index + 1);
               }
             }}>
-            {Math.hypot(anchor.x - point.x, anchor.y - point.y) > 5 &&
+            {Math.hypot(anchor.x - point.x, anchor.y - point.y) > 0.1 &&
               <path d={`M${anchor.x},${anchor.y}L${point.x},${point.y}`} stroke="#6b9692" strokeWidth="2" />}
             <circle className="living-dots__hit" cx={point.x} cy={point.y} r={layout.hitRadius} fill="transparent" />
             {(guided && isNext || isResume) && <circle className="living-dots__halo" cx={point.x} cy={point.y} r="23" />}
@@ -266,7 +273,7 @@ function DrawingRound({ stage, drawing, paused, volume, guided, acknowledgement,
           </g>;
         })}
       </svg>
-      {complete && <div className="living-dots__victory" role="status"><StarIconArt /><strong>{acknowledgement.text}</strong><StarIconArt /></div>}
+      {complete && <div className="living-dots__victory" role="status"><StarIconArt /><strong>{praise}</strong><StarIconArt /></div>}
     </div>
     <footer className="living-dots__footer">
       <button type="button" className="living-dots__small" onClick={onAlbum} aria-label={`אוסף המדבקות, ${collected} ציורים`}>

@@ -7,6 +7,7 @@ import { createInitialProgress, createInitialSettings } from '../domain/progress
 import type { CountingRound, ProgressUpdateSummary } from '../domain/types';
 import type { SpeechRequestOptions, SpeechResult } from '../services/speech';
 import { CountingGame } from './CountingGame';
+import { shortFeedback, type FeedbackKey } from '../content/shortFeedback';
 
 const doubles = vi.hoisted(() => ({
   cancelScope: vi.fn(),
@@ -509,9 +510,9 @@ describe('CountingGame — count-out-loud voice affordance', () => {
     expect(micDouble.stop).toHaveBeenCalledTimes(1);
     expect(doubles.speakSegments).toHaveBeenCalledOnce();
     expect(doubles.speakSegments.mock.calls[0]?.[2]).toMatchObject({ priority: 'label' });
-    expect(doubles.speakSegments.mock.calls[0]?.[0]).toEqual([
-      { text: 'כָּל הַכָּבוֹד!', locale: 'he-IL', feedbackKey: 'win' },
-    ]);
+    const key: FeedbackKey = doubles.speakSegments.mock.calls[0]![0][0].feedbackKey;
+    expect(['win', 'yes', 'lovely']).toContain(key);
+    expect(doubles.speakSegments.mock.calls[0]?.[0]).toEqual([shortFeedback(key, createInitialSettings())]);
     expect(micDouble.stop.mock.invocationCallOrder[0]).toBeLessThan(
       doubles.speakSegments.mock.invocationCallOrder[0]!,
     );

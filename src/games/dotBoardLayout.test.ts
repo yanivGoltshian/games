@@ -2,31 +2,39 @@ import { describe, expect, it } from 'vitest';
 import { DOT_DRAWINGS, DOT_PAPER } from '../content/dotDrawings';
 import { createDotTraceState, reduceDotTrace } from './connectDotsState';
 import { placeDotBoard, visibleDotLabels } from './dotBoardLayout';
+import { stageDrawing } from './stageDrawing';
+
+// Old saved orders can put any subject in any slot. Include both extremes.
+const boards = DOT_DRAWINGS.flatMap(subject => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(level => stageDrawing(subject, level)));
 
 describe('physical drawing boards', () => {
   it.each([[320, 420], [568, 210], [768, 864]])('follows each actual curved guide, not just straight badge-to-badge swipes (%i × %i)', (w, h) => {
-    for (const drawing of DOT_DRAWINGS) {
+    for (const drawing of boards) {
       const { x, y, artWidth, artHeight, anchors, layout } = placeDotBoard(1, drawing.points, [0], w, h);
       let trace = reduceDotTrace(createDotTraceState(), { type: 'down', isPrimary: true, pointerId: 1, at: anchors[0]! }, layout);
       for (let i = 1; i < drawing.segments.length; i++) {
-        const values = drawing.segments[i]!.slice(1).trim().split(/[ ,]+/).map(Number);
-        const curve = [anchors[i - 1]!];
-        for (let j = 0; j < values.length; j += 2) curve.push({
-          x: x + values[j]! * artWidth / DOT_PAPER.width, y: y + values[j + 1]! * artHeight / DOT_PAPER.height,
-        });
-        for (let step = 1; step <= 12; step++) {
-          let levels = curve;
-          while (levels.length > 1) levels = levels.slice(1).map((b, j) => ({
-            x: levels[j]!.x + (b.x - levels[j]!.x) * step / 12, y: levels[j]!.y + (b.y - levels[j]!.y) * step / 12,
-          }));
-          trace = reduceDotTrace(trace, { type: 'move', pointerId: 1, at: levels[0]! }, layout);
+        let from = anchors[i - 1]!;
+        for (const command of drawing.segments[i]!.match(/[LQC][^LQC]+/g)!) {
+          const values = command.slice(1).trim().split(/[ ,]+/).map(Number);
+          const curve = [from];
+          for (let j = 0; j < values.length; j += 2) curve.push({
+            x: x + values[j]! * artWidth / DOT_PAPER.width, y: y + values[j + 1]! * artHeight / DOT_PAPER.height,
+          });
+          for (let step = 1; step <= 12; step++) {
+            let levels = curve;
+            while (levels.length > 1) levels = levels.slice(1).map((b, j) => ({
+              x: levels[j]!.x + (b.x - levels[j]!.x) * step / 12, y: levels[j]!.y + (b.y - levels[j]!.y) * step / 12,
+            }));
+            trace = reduceDotTrace(trace, { type: 'move', pointerId: 1, at: levels[0]! }, layout);
+          }
+          from = curve.at(-1)!;
         }
-        expect(trace.confirmed, `${drawing.id} contour ${i + 1}`).toBe(i + 1);
+        expect(trace.confirmed, `${drawing.id}/${drawing.points.length} contour ${i + 1}`).toBe(i + 1);
       }
     }
   });
   it.each([[320, 420], [568, 210], [1280, 674]])('keeps each live label and 48px current target readable and reachable on %i × %i', (width, height) => {
-    for (const [i, drawing] of DOT_DRAWINGS.entries()) {
+    for (const [i, drawing] of boards.entries()) {
       const { layout, artWidth, artHeight, anchors } = placeDotBoard(i + 1, drawing.points, drawing.starts, width, height);
       expect(artWidth / artHeight).toBeCloseTo(640 / 420);
       const { dots, hitRadius } = layout;

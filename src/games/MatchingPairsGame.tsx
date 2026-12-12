@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { GameShell } from '../components/GameShell';
 import { cardPressFeedback } from '../components/cardPressFeedback';
 import { gameMeta } from '../content/games';
+import { nextFeedbackKey } from '../content/shortFeedback';
 import { HEBREW_LETTERS } from '../content/letterPairs';
 import { NUMBER_PAIRS_MAX_VALUE } from '../domain/progression';
 import {
@@ -172,7 +173,7 @@ function MatchingPairsGame({
       seed: `${game.kind}-pairs-${roundKey}-${round.signature}-${nextState.attempts}`,
       ...(finalName && { beforeSpeech: finalName }),
       tier: summary.milestone ? 'milestone' : 'standard',
-      recommendation: summary.recommendation,
+      feedbackKey: nextFeedbackKey(round.selectedValues.length < NUMBER_PAIRS_MAX_VALUE),
       celebrationVariant: 'trophy-spark',
     });
   };

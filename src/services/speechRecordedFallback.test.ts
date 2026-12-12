@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialSettings } from '../domain/progression';
 import { HEBREW_LETTERS } from '../content/letterPairs';
+import { SHORT_FEEDBACK, shortFeedback, type FeedbackKey } from '../content/shortFeedback';
 import { letterNamePlayer, shortFeedbackPlayer } from './recordedSpeech';
 import type {
   RecordedSpeechBackend,
@@ -112,8 +113,13 @@ describe('SpeechService recorded fallback', () => {
         await expect(service.speakSegments(segments, settings)).resolves.toMatchObject({ status: 'completed' });
         expect(names.mock.calls.splice(0).map(([o]) => o.text)).toEqual(HEBREW_LETTERS.map(l => l.glyph));
       }
-      await service.speakSegments([{ text: 'כָּל הַכָּבוֹד!', feedbackKey: 'win', locale: 'he-IL' }], settings);
-      expect(feedback).toHaveBeenCalledWith(expect.objectContaining({ text: 'win', locale: 'he-IL' }));
+      for (const languageMode of ['he', 'bilingual', 'en'] as const) {
+        for (const key of Object.keys(SHORT_FEEDBACK) as FeedbackKey[]) {
+          const configured = { ...settings, languageMode, englishVoiceLocale: 'en-GB' as const };
+          await service.speakAcknowledgement(shortFeedback(key, configured), configured);
+          expect(feedback).toHaveBeenLastCalledWith(expect.objectContaining({ text: key, locale: languageMode === 'en' ? 'en-GB' : 'he-IL' }));
+        }
+      }
       expect(backend.played).toEqual([]);
       const house = service.speakSegments([{ text: 'בַּיִת', locale: 'he-IL' }], settings);
       await flush();

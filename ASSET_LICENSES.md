@@ -15,6 +15,12 @@ pitch shaping, not a recording of a child. `short-feedback-v1.mp3` contains
 two short original acknowledgements for each supported locale. Both packs
 are served locally; gameplay does not submit audio or text to a voice service.
 
+Current boards use `letter-pairs-names-he-v3.mp3`: 22 standalone readings
+by Azure Speech's adult `he-IL-AvriNeural`, at −5% rate without pitch or
+formant shifting. `short-feedback-v2.mp3` contains four original short
+acknowledgements in each locale (Avri, US Ana and GB Maisie). The previous
+scoped packs remain available to already-open offline tabs.
+
 ## Generated vocabulary set
 
 The seven vocabulary images below were generated specifically for this project

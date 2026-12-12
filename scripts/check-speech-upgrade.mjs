@@ -54,10 +54,10 @@ try {
   await page.locator('[data-domain="letterPairs"] button').click();
   const bet = page.locator('.number-pairs-row--top').getByRole('button', { name: 'בֵּית', exact: true });
   await bet.click();
-  await page.waitForFunction(() => window.gameClips.some(c => c.src.endsWith('/letter-pairs-names-he-v2.mp3') && c.ended));
+  await page.waitForFunction(() => window.gameClips.some(c => c.src.endsWith('/letter-pairs-names-he-v3.mp3') && c.ended));
   assert.equal(await page.locator('.letter-pairs-name').textContent(), 'בֵּית');
   const clips = await page.evaluate(() => window.gameClips);
-  const indexed = await page.evaluate(async () => (await (await fetch('/speech/letter-pairs-names-he-v2.json')).json()).entries['he-IL\0ב']);
+  const indexed = await page.evaluate(async () => (await (await fetch('/speech/letter-pairs-names-he-v3.json')).json()).entries['he-IL\0ב']);
   const names = clips.filter(c => c.src === indexed.src);
   assert.equal(names.length, 1);
   assert.equal(names[0].offset, indexed.offset);

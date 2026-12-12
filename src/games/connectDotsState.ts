@@ -1,4 +1,4 @@
-import { DOT_DRAWINGS } from '../content/dotDrawings';
+import { dotCountForStage } from '../domain/dotRun';
 import { collectedDotCount } from '../domain/dotStickers';
 import type { AppProgress } from '../domain/types';
 
@@ -44,7 +44,7 @@ export function recordDotDrawing(
 ): AppProgress {
   const run = profile.dotRun;
   if (!run || run.id !== runId || run.completed + 1 !== trace.stage || run.order[run.completed] !== drawingId
-    || trace.phase !== 'complete' || trace.confirmed !== DOT_DRAWINGS.find(d => d.id === drawingId)?.points.length) return profile;
+    || trace.phase !== 'complete' || trace.confirmed !== dotCountForStage(trace.stage)) return profile;
   const earned = !profile.dotStickers.includes(drawingId);
   return {
     ...profile,

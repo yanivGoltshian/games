@@ -4,6 +4,7 @@ import { GameShell } from '../components/GameShell';
 import { useMeasuredSize } from '../components/useMeasuredSize';
 import { type DragItemState, useToddlerDrag } from '../components/drag/useToddlerDrag';
 import { gameMeta } from '../content/games';
+import { nextFeedbackKey } from '../content/shortFeedback';
 import { buildSortingMissModelLine } from '../content/feedbackSpeech';
 import { generateSortingRound } from '../domain/rounds';
 import type { ColorId, ShapeId } from '../domain/types';
@@ -187,7 +188,7 @@ export function SortingGame({
         setCelebration({
           seed: `sorting-${round.rule}-${nextAttempts}`,
           tier: summary.milestone ? 'milestone' : 'standard',
-          recommendation: summary.recommendation,
+          feedbackKey: nextFeedbackKey(summary.leveledUp),
         });
       }
       return true;

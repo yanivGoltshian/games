@@ -42,10 +42,10 @@ try {
   assert.deepEqual(initial.dotStickers, ['fish', 'airplane-cloud']);
   assert(!('sillyAlien' in initial.domains));
   assert.equal(initial.domains.letterPairs.stars, 0);
-  const names = await page.evaluate(async () => (await (await fetch('/speech/letter-pairs-names-he-v2.json')).json()).entries);
+  const names = await page.evaluate(async () => (await (await fetch('/speech/letter-pairs-names-he-v3.json')).json()).entries);
   assert.equal(Object.keys(names).length, 22);
   const heard = new Set();
-  const nameSrc = '/speech/letter-pairs-names-he-v2.mp3';
+  const nameSrc = '/speech/letter-pairs-names-he-v3.mp3';
   const hear = async (side, glyph) => {
     const before = await page.evaluate(() => window.gameClips.length);
     await withGlyph(side, glyph).tap();
@@ -56,6 +56,7 @@ try {
     { before, clip });
     assert.equal(await page.locator('.letter-pairs-name').textContent(), await withGlyph(side, glyph).getAttribute('aria-label'));
     heard.add(glyph);
+    assert.deepEqual(await page.evaluate(() => window.liveSpeech), []);
   };
   await portal.tap();
   const row = (side) => page.locator(`.number-pairs-row--${side} button`);
