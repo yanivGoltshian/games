@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialSettings } from '../domain/progression';
-import { SILLY_ALIEN_PROMPT } from '../content/sillyAlien';
+import { HEBREW_LETTERS } from '../content/letterPairs';
 import type {
   RecordedSpeechBackend,
   RecordedSpeechPlayOptions,
 } from './recordedSpeech';
-import { buildPersonalizedPhraseSegments, SpeechService } from './speech';
+import { buildLocalizedSegments, buildPersonalizedPhraseSegments, SpeechService } from './speech';
 
 class FakeRecordedSpeech implements RecordedSpeechBackend {
   readonly played: RecordedSpeechPlayOptions[] = [];
@@ -95,6 +95,21 @@ describe('SpeechService recorded fallback', () => {
 
     backend.complete();
     await expect(done).resolves.toMatchObject({ status: 'completed' });
+  });
+
+  it('uses pronounceable native English homophones without changing recorded letter keys', async () => {
+    const letters = HEBREW_LETTERS.filter(({ glyph }) => ['ה', 'נ', 'פ'].includes(glyph));
+    const segments = buildLocalizedSegments(letters, 'en', 'en-GB');
+    expect(segments.map(({ text }) => text)).toEqual(['Hay', 'Noon', 'Pay']);
+    const settings = createInitialSettings();
+    service.unlock(settings);
+    for (const segment of segments) {
+      const done = service.speakSegments([segment], settings);
+      await flush();
+      backend.complete();
+      await expect(done).resolves.toMatchObject({ status: 'completed' });
+    }
+    expect(backend.played.map(({ text }) => text)).toEqual(['He', 'Nun', 'Pe']);
   });
 
   it('keeps model then encouragement serialized without Web Speech or cancellation', async () => {
@@ -207,15 +222,14 @@ describe('SpeechService recorded fallback', () => {
     await expect(done).resolves.toMatchObject({ status: 'completed' });
   });
 
-  it('skips unrecorded Silly Alien fragments and plays one safe generic prompt', async () => {
+  it('skips live-only fragments while still playing the recorded instruction', async () => {
     const settings = {
       ...createInitialSettings(),
       childName: 'נוֹעָה',
     };
     const segments = [
-      { text: 'אוי, התבלבלתי!', locale: 'he-IL' as const, recordedText: null },
-      { text: 'פוח', locale: 'he-IL' as const, recordedText: null },
-      ...buildPersonalizedPhraseSegments(SILLY_ALIEN_PROMPT, settings),
+      { text: settings.childName, locale: 'he-IL' as const, recordedText: null },
+      { text: 'לחץ על הזוגות', locale: 'he-IL' as const },
     ];
 
     service.unlock(settings);
@@ -223,11 +237,7 @@ describe('SpeechService recorded fallback', () => {
     const done = service.speakSegments(segments, settings);
     await flush();
 
-    expect(segments.at(-1)).toMatchObject({
-      text: 'נוֹעָה, תגיד לו איך אומרים:',
-      recordedText: 'בוא נמשיך.',
-    });
-    expect(backend.played.map((item) => item.text)).toEqual(['בוא נמשיך.']);
+    expect(backend.played.map((item) => item.text)).toEqual(['לחץ על הזוגות']);
 
     backend.complete();
     await expect(done).resolves.toMatchObject({ status: 'completed' });

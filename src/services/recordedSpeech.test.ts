@@ -8,7 +8,7 @@ import {
 import { dotRecordedSpeechPlayer } from './dotRecordedSpeech';
 import { soundService } from './sound';
 
-const manifestUrl = '/speech/manifest.json?rev=dot-numbers-v3';
+const manifestUrl = '/speech/manifest.json?rev=letter-pairs-v1';
 const installedIPadEnvironment: RecordedSpeechEnvironment = {
   userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
   platform: 'iPad',

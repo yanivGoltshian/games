@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sean-learning-adventure-v39';
+const CACHE_NAME = 'sean-learning-adventure-v40';
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',
@@ -54,6 +54,10 @@ const APP_SHELL = [
   '/speech/manifest.json?rev=garden-stories-v2',
   '/speech/manifest.json?rev=dot-numbers-v2',
   '/speech/manifest.json?rev=dot-numbers-v3',
+  '/speech/manifest.json?rev=letter-pairs-v1',
+  '/speech/letter-pairs-he-IL-v1.mp3',
+  '/speech/letter-pairs-en-US-v1.mp3',
+  '/speech/letter-pairs-en-GB-v1.mp3',
   '/speech/dot-counting-v1.manifest.json',
   '/speech/dot-counting-v2.manifest.json',
   '/speech/drawing-house.mp3',
@@ -105,6 +109,8 @@ self.addEventListener('install', (event) => {
         // Keep the lookup URLs used by already-open tabs. New tabs see only
         // the current catalog; old tabs can still finish removed story beats.
         for (const [path, from] of [
+          ['/speech/manifest.json?rev=garden-stories-v1', 'v39'],
+          ['/speech/manifest.json', 'v39'],
           ['/speech/manifest.json?rev=garden-stories-v1', 'v38'],
           ['/speech/manifest.json', 'v38'],
           ['/speech/manifest.json?rev=garden-stories-v1', 'v37'],

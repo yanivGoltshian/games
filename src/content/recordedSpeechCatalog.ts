@@ -29,6 +29,7 @@ import {
   RETRY_HE_STANDARD,
 } from './retry';
 import { LEVEL_UP_SPEECH, MORE_NUMBERS_SPEECH } from './levelUpSpeech';
+import { HEBREW_LETTERS, MORE_LETTERS_SPEECH } from './letterPairs';
 import { buildCountingMissModel } from '../domain/countingFeedback';
 import {
   SORTING_COLOR_LABELS,
@@ -125,6 +126,11 @@ export function collectRecordedSpeechCatalog(): RecordedSpeechCatalogEntry[] {
   addPair('לחץ על הזוגות', 'Press the pairs');
   LEVEL_UP_SPEECH.forEach((line) => addPair(line.he, line.en));
   addPair(MORE_NUMBERS_SPEECH.he, MORE_NUMBERS_SPEECH.en);
+  for (const { he, spokenHe, en } of [...HEBREW_LETTERS, MORE_LETTERS_SPEECH]) {
+    add('he-IL', he, spokenHe);
+    add('en-US', en);
+    add('en-GB', en);
+  }
 
   const addGardenLine = (line: { he: string; spokenHe: string; en: string }): void => {
     add('he-IL', line.he, line.spokenHe);

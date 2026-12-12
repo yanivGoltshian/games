@@ -3,15 +3,17 @@ import { GameShell } from '../components/GameShell';
 import { cardPressFeedback } from '../components/cardPressFeedback';
 import { gameMeta } from '../content/games';
 import { MORE_NUMBERS_SPEECH } from '../content/levelUpSpeech';
+import { HEBREW_LETTERS, MORE_LETTERS_SPEECH } from '../content/letterPairs';
 import { NUMBER_PAIRS_MAX_VALUE } from '../domain/progression';
 import {
   NUMBER_WORDS_EN,
   NUMBER_WORDS_HE,
+  generateLetterPairsRound,
   generateNumberPairsRound,
   getNumberPairsRoundSignature,
 } from '../domain/rounds';
 import { soundService } from '../services/sound';
-import { buildPhraseSegments, speechService } from '../services/speech';
+import { buildLocalizedSegments, buildPhraseSegments, speechService } from '../services/speech';
 import {
   INITIAL_NUMBER_PAIRS_STATE,
   reduceNumberPairs,
@@ -22,35 +24,57 @@ import type { CelebrationInfo, ToddlerGameProps } from './types';
 import { useAdaptiveRound } from './useAdaptiveRound';
 import { useRetryFeedback } from './useRetryFeedback';
 
-const SPEECH_SCOPE = 'game:number-pairs';
+const NUMBER_PAIRS = {
+  domain: 'numberPairs',
+  scope: 'game:number-pairs',
+  kind: 'number',
+  generate: generateNumberPairsRound,
+  tile: (value: number) => ({
+    glyph: String(value), he: NUMBER_WORDS_HE[value]!, en: NUMBER_WORDS_EN[value]!,
+  }),
+  top: { he: 'מספרים למעלה', en: 'Top numbers' },
+  bottom: { he: 'מספרים למטה', en: 'Bottom numbers' },
+  more: MORE_NUMBERS_SPEECH,
+} as const;
 
-function numberSegments(value: number, settings: ToddlerGameProps['settings']) {
-  return buildPhraseSegments(
-    NUMBER_WORDS_HE[value] ?? String(value),
-    NUMBER_WORDS_EN[value] ?? String(value),
-    settings.languageMode,
-    settings.englishVoiceLocale,
-  );
+const LETTER_PAIRS = {
+  domain: 'letterPairs',
+  scope: 'game:letter-pairs',
+  kind: 'letter',
+  generate: generateLetterPairsRound,
+  tile: (value: number) => HEBREW_LETTERS[value - 1]!,
+  top: { he: 'אותיות למעלה', en: 'Top letters' },
+  bottom: { he: 'אותיות למטה', en: 'Bottom letters' },
+  more: MORE_LETTERS_SPEECH,
+} as const;
+
+export function NumberPairsGame(props: ToddlerGameProps) {
+  return <MatchingPairsGame {...props} game={NUMBER_PAIRS} />;
 }
 
-export function NumberPairsGame({
+export function LetterPairsGame(props: ToddlerGameProps) {
+  return <MatchingPairsGame {...props} game={LETTER_PAIRS} />;
+}
+
+function MatchingPairsGame({
+  game,
   domainProgress,
   settings,
   mediaReady,
   onBack,
   onCompleteRound,
-}: ToddlerGameProps) {
+}: ToddlerGameProps & { game: typeof NUMBER_PAIRS | typeof LETTER_PAIRS }) {
   const [state, setState] = useState<NumberPairsState>(INITIAL_NUMBER_PAIRS_STATE);
   const [celebration, setCelebration] = useState<CelebrationInfo | null>(null);
   const [visitPairCount, setVisitPairCount] = useState(2);
   const { round, roundKey, startNextRound } = useAdaptiveRound(
-    'numberPairs',
+    game.domain,
     domainProgress,
-    (_progress, seed, history) => generateNumberPairsRound(visitPairCount, seed, history),
+    (_progress, seed, history) => game.generate(visitPairCount, seed, history),
     { getSignature: getNumberPairsRoundSignature, limit: 8 },
   );
   const { retryVisible, beginInteraction, runRetry } = useRetryFeedback({
-    scope: SPEECH_SCOPE,
+    scope: game.scope,
     roundKey,
     settings,
   });
@@ -67,13 +91,13 @@ export function NumberPairsGame({
       ),
       settings,
       {
-        scope: SPEECH_SCOPE,
+        scope: game.scope,
         key: `prompt:${roundKey}`,
         priority: interrupt ? 'replay' : 'prompt',
         interrupt,
       },
     );
-  }, [round.promptEn, round.promptHe, roundKey, settings]);
+  }, [game.scope, round.promptEn, round.promptHe, roundKey, settings]);
   const speakPromptRef = useRef(speakPrompt);
   speakPromptRef.current = speakPrompt;
 
@@ -84,10 +108,13 @@ export function NumberPairsGame({
       void speakPromptRef.current();
     }
   }, [mediaReady, roundKey]);
-  const speakNumber = (value: number) => {
-    return speechService.speakSegments(numberSegments(value, settings), settings, {
-      scope: SPEECH_SCOPE,
-      key: 'number-label',
+  const tileSegments = (value: number) => buildLocalizedSegments(
+    [game.tile(value)], settings.languageMode, settings.englishVoiceLocale,
+  );
+  const speakTile = (value: number) => {
+    return speechService.speakSegments(tileSegments(value), settings, {
+      scope: game.scope,
+      key: `${game.kind}-label`,
       priority: 'label',
       staleAfterSuccess: true,
     });
@@ -109,7 +136,7 @@ export function NumberPairsGame({
     setState(nextState);
 
     if (anchorIndex === null) {
-      void speakNumber(chosenValue);
+      void speakTile(chosenValue);
       return;
     }
 
@@ -120,8 +147,7 @@ export function NumberPairsGame({
         missCount,
         seed: `${roundKey}:${nextState.attempts}:${selectedValue}`,
         modelLines: [chosenValue, selectedValue].map((value) => ({
-          he: NUMBER_WORDS_HE[value] ?? String(value),
-          en: NUMBER_WORDS_EN[value] ?? String(value),
+          ...game.tile(value),
           pauseAfterMs: 220,
         })),
         phraseScope: 'number-pairs',
@@ -131,7 +157,7 @@ export function NumberPairsGame({
 
     soundService.playSuccess(settings);
     if (!nextState.completed) {
-      void speakNumber(chosenValue);
+      void speakTile(chosenValue);
       return;
     }
 
@@ -139,19 +165,19 @@ export function NumberPairsGame({
     const summary = onCompleteRound({
       attempts: nextState.attempts,
       requiredActions: round.selectedValues.length,
-      concepts: round.selectedValues.map((value) => `number-${value}`),
+      concepts: round.selectedValues.map((value) => `${game.kind}-${game.tile(value).glyph}`),
     });
     const followUpSegments = summary.recommendation
       ? buildPhraseSegments(
-          MORE_NUMBERS_SPEECH.he,
-          MORE_NUMBERS_SPEECH.en,
+          game.more.he,
+          game.more.en,
           settings.languageMode,
           settings.englishVoiceLocale,
         )
       : [];
     setCelebration({
-      seed: `number-pairs-${roundKey}-${round.signature}-${nextState.attempts}`,
-      targetSegments: numberSegments(chosenValue, settings),
+      seed: `${game.kind}-pairs-${roundKey}-${round.signature}-${nextState.attempts}`,
+      targetSegments: tileSegments(chosenValue),
       tier: summary.milestone ? 'milestone' : 'standard',
       recommendation: summary.recommendation,
       celebrationVariant: 'trophy-spark',
@@ -162,13 +188,13 @@ export function NumberPairsGame({
   const rowStyle = { '--pair-count': round.topRow.length } as CSSProperties;
   return (
     <GameShell
-      ariaLabel={gameMeta.numberPairs.title}
+      ariaLabel={gameMeta[game.domain].title}
       languageMode={settings.languageMode}
-      accentClass={gameMeta.numberPairs.accentClass}
+      accentClass={gameMeta[game.domain].accentClass}
       reducedMotion={settings.reducedMotion}
       onHome={onBack}
       onRestart={() => {
-        speechService.cancelScope(SPEECH_SCOPE);
+        speechService.cancelScope(game.scope);
         startNextRound();
       }}
       restartLabel={englishOnly ? 'New game' : 'משחק חדש'}
@@ -180,7 +206,7 @@ export function NumberPairsGame({
           <RoundSuccessOverlay
             celebration={celebration}
             settings={settings}
-            scope={SPEECH_SCOPE}
+            scope={game.scope}
             onDismiss={() => setCelebration(null)}
             startNextRound={startNextRound}
           />
@@ -188,61 +214,42 @@ export function NumberPairsGame({
       }
     >
       <div className="pair-playfield">
-        <div className="number-pairs-surface" role="group" aria-label={prompt}>
-          <div
-            className="number-pairs-row number-pairs-row--top"
-            data-count={round.topRow.length}
-            style={rowStyle}
-            role="group"
-            aria-label={englishOnly ? 'Top numbers' : 'מספרים למעלה'}
-          >
-            {round.topRow.map((value, index) => {
-              const selected = state.selectedTopIndex === index;
-              const matched = state.matchedTopIndices.includes(index);
-              const wrong = retryVisible && state.wrongTopIndex === index;
-              return (
-                <button
-                  key={`top-${index}-${value}`}
-                  {...cardPressFeedback}
-                  className={`number-pair-tile ${selected ? 'is-selected' : ''} ${matched ? 'is-matched' : ''} ${wrong ? 'is-wrong is-wiggling' : ''}`}
-                  disabled={matched}
-                  onClick={() => chooseTile('top', index)}
-                  type="button"
-                  aria-label={englishOnly ? NUMBER_WORDS_EN[value] : NUMBER_WORDS_HE[value]}
-                  aria-pressed={selected || matched}
-                >
-                  <span className={value === 10 ? 'number-pair-tile__two-digits' : undefined} aria-hidden="true">{value}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div
-            className="number-pairs-row number-pairs-row--bottom"
-            data-count={round.bottomRow.length}
-            style={rowStyle}
-            role="group"
-            aria-label={englishOnly ? 'Bottom numbers' : 'מספרים למטה'}
-          >
-            {round.bottomRow.map((value, index) => {
-              const selected = state.selectedBottomIndex === index;
-              const matched = state.matchedBottomIndices.includes(index);
-              const wrong = retryVisible && state.wrongBottomIndex === index;
-              return (
-                <button
-                  key={`bottom-${index}-${value}`}
-                  {...cardPressFeedback}
-                  className={`number-pair-tile ${selected ? 'is-selected' : ''} ${matched ? 'is-matched' : ''} ${wrong ? 'is-wrong is-wiggling' : ''}`}
-                  disabled={matched}
-                  onClick={() => chooseTile('bottom', index)}
-                  type="button"
-                  aria-label={englishOnly ? NUMBER_WORDS_EN[value] : NUMBER_WORDS_HE[value]}
-                  aria-pressed={selected || matched}
-                >
-                  <span className={value === 10 ? 'number-pair-tile__two-digits' : undefined} aria-hidden="true">{value}</span>
-                </button>
-              );
-            })}
-          </div>
+        <div className="number-pairs-surface" data-domain={game.domain} role="group" aria-label={prompt}>
+          {(['top', 'bottom'] as const).map((row) => {
+            const top = row === 'top';
+            const values = top ? round.topRow : round.bottomRow;
+            return (
+              <div
+                key={row}
+                className={`number-pairs-row number-pairs-row--${row}`}
+                data-count={values.length}
+                style={rowStyle}
+                role="group"
+                aria-label={game[row][englishOnly ? 'en' : 'he']}
+              >
+                {values.map((value, index) => {
+                  const tile = game.tile(value);
+                  const selected = (top ? state.selectedTopIndex : state.selectedBottomIndex) === index;
+                  const matched = (top ? state.matchedTopIndices : state.matchedBottomIndices).includes(index);
+                  const wrong = retryVisible && (top ? state.wrongTopIndex : state.wrongBottomIndex) === index;
+                  return (
+                    <button
+                      key={`${row}-${index}-${value}`}
+                      {...cardPressFeedback}
+                      className={`number-pair-tile ${selected ? 'is-selected' : ''} ${matched ? 'is-matched' : ''} ${wrong ? 'is-wrong is-wiggling' : ''}`}
+                      disabled={matched}
+                      onClick={() => chooseTile(row, index)}
+                      type="button"
+                      aria-label={englishOnly ? tile.en : tile.he}
+                      aria-pressed={selected || matched}
+                    >
+                      <span className={tile.glyph === '10' ? 'number-pair-tile__two-digits' : undefined} aria-hidden="true">{tile.glyph}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
         </div>
       </div>
     </GameShell>

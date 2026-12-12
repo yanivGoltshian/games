@@ -11,6 +11,7 @@ const RETIRED_ROUTES = [
   '#/communication/story-that-waits',
   '#/games/syllableTrain',
   '#/games/word-stretch',
+  '#/games/sillyAlien',
 ] as const;
 
 describe('child navigation', () => {
@@ -22,7 +23,7 @@ describe('child navigation', () => {
       'puzzle',
       'memory',
       'numberPairs',
-      'sillyAlien',
+      'letterPairs',
       'wordGarden',
       'connectDots',
     ]);

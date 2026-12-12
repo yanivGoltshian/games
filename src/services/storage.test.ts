@@ -45,6 +45,42 @@ function finishDrawing(stage: number, id: string) {
 }
 
 describe('progress storage', () => {
+  it.each([undefined, 10])('retires Alien without transferring its milestones or losing previous awards (total=%s)', (totalStars) => {
+    const storage = new MemoryStorage();
+    const stickers = ['fish', 'airplane-cloud'];
+    storage.setItem(STORAGE_KEY, JSON.stringify({
+      version: 6, totalStars, settings: { languageMode: 'bilingual' },
+      domains: {
+        sillyAlien: { stars: 4, completedRounds: 4, level: 2 },
+        numberPairs: { stars: 3, attempts: 3, successes: 3, level: 3 },
+        sorting: { stars: 1, level: 2 },
+      },
+      ...(totalStars === undefined ? { dotStickers: stickers } : {}),
+    }));
+    storage.setItem(`${STORAGE_KEY}:dot-stickers:v1`, JSON.stringify({ surplus: 2, ids: stickers }));
+    const loaded = loadProgress(false, storage);
+    expect(loaded.totalStars).toBe(10);
+    expect(loaded.dotStickers).toEqual(stickers);
+    expect(loaded.domains).not.toHaveProperty('sillyAlien');
+    expect(loaded.domains.letterPairs).toEqual(createInitialProgress().domains.letterPairs);
+    const run = createDotRun(loaded.dotStickers);
+    expect(run.completed).toBe(1);
+    const next = run.order[run.completed]!;
+    let updated = recordDotDrawing({ ...loaded, dotRun: run }, finishDrawing(2, next), next, run.id);
+    expect(updated.dotStickerPoints).toBe(12 + DOT_DRAWINGS.find(drawing => drawing.id === next)!.points.length);
+    for (let win = 0; win < 9; win++) {
+      updated = applyRoundResult(updated, 'letterPairs', { attempts: 2, concepts: ['letter-א', 'letter-ב'] }).progress;
+    }
+    saveProgress(updated, storage);
+    const restored = loadProgress(false, storage);
+    expect(restored).toMatchObject({
+      totalStars: 20, settings: loaded.settings, dotStickers: [...stickers, next],
+      dotRun: { ...run, completed: 2 }, dotStickerPoints: updated.dotStickerPoints,
+      domains: { numberPairs: loaded.domains.numberPairs, sorting: loaded.domains.sorting,
+        letterPairs: { stars: 9, level: 8, highestLevel: 8, completedRounds: 9 } },
+    });
+  });
+
   it('adds one sticker and star on first completion, not on restart, replay, duplicate callback or skipped stage', () => {
     const storage = new MemoryStorage();
     const older = applyRoundResult(createInitialProgress(), 'counting', { attempts: 1, concepts: ['apple'] }).progress;

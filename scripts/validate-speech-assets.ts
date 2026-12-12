@@ -15,6 +15,18 @@ const speechDirectory = resolve('public/speech');
 const SPRITE_BOUNDARY_TOLERANCE_SECONDS = 0.02;
 const CONTAINER_DURATION_TOLERANCE_SECONDS = 0.08;
 const EXPECTED_SPRITES = {
+  '/speech/letter-pairs-he-IL-v1.mp3': {
+    count: 23, bytes: 368_684,
+    sha256: '36c5e10f0ee836cac5f7b44c4849604f40a8e2c6cab3481f0946c2bcce8356fb',
+  },
+  '/speech/letter-pairs-en-US-v1.mp3': {
+    count: 23, bytes: 191_852,
+    sha256: '0fee232e4f0e12a7e6be3816bfe5790901c5d0ef5434c2f082d4582b725e4c79',
+  },
+  '/speech/letter-pairs-en-GB-v1.mp3': {
+    count: 23, bytes: 189_356,
+    sha256: 'd26b4d2933cfb99a3ba57105515a9165afe168e9f70de42ed235c0e949fe8b4f',
+  },
   '/speech/he-IL.mp3': {
     count: 603,
     bytes: 12_441_644,

@@ -13,9 +13,8 @@ import { isRetiredActivityHash, parseHash } from './routes';
 import { CountingGame } from './games/CountingGame';
 import { ListeningGame } from './games/ListeningGame';
 import { MemoryGame } from './games/MemoryGame';
-import { NumberPairsGame } from './games/NumberPairsGame';
+import { LetterPairsGame, NumberPairsGame } from './games/MatchingPairsGame';
 import { PuzzleGame } from './games/PuzzleGame';
-import { SillyAlienGame } from './games/SillyAlienGame';
 import { SortingGame } from './games/SortingGame';
 import { WordGardenGame } from './games/WordGardenGame';
 import { ConnectDotsGame } from './games/ConnectDotsGame';
@@ -161,7 +160,7 @@ export default function App() {
       puzzle: <PuzzleGame {...gameProps} />,
       memory: <MemoryGame {...gameProps} />,
       numberPairs: <NumberPairsGame {...gameProps} />,
-      sillyAlien: <SillyAlienGame {...gameProps} />,
+      letterPairs: <LetterPairsGame {...gameProps} />,
       wordGarden: <WordGardenGame {...gameProps} />,
     }[route.domain];
   } else {

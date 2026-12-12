@@ -15,6 +15,8 @@ const RETIRED_ROUTES = [
   '#/communication/story-that-waits',
   '#/games/syllableTrain',
   '#/games/word-stretch',
+  '#/games/sillyAlien',
+  '#/games/sillyAlien?mode=child',
 ] as const;
 
 describe('retired activity routes', () => {

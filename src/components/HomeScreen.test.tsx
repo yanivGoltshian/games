@@ -47,7 +47,7 @@ describe('HomeScreen', () => {
       'puzzle',
       'memory',
       'numberPairs',
-      'sillyAlien',
+      'letterPairs',
       'wordGarden',
       'connectDots',
     ]);

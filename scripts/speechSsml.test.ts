@@ -11,6 +11,13 @@ import {
 } from './speechSsml.js';
 
 describe('Azure neural speech SSML', () => {
+  it.each(['en-US', 'en-GB'] as const)('pronounces standalone Hebrew letter names rather than English homographs in %s', (locale) => {
+    for (const [name, ipa] of [['He', 'heɪ'], ['Pe', 'peɪ'], ['Nun', 'nun']] as const) {
+      expect(buildSpeechSsml(locale, name)).toContain(`<phoneme alphabet="ipa" ph="${ipa}">${name}</phoneme>`);
+    }
+    expect(buildSpeechSsml(locale, 'He did it!')).not.toContain('<phoneme');
+  });
+
   it('uses the requested child-friendly neural voices and prosody', () => {
     expect(NEURAL_VOICES).toEqual({
       'he-IL': { name: 'he-IL-HilaNeural', rate: '-8%', pitch: '+3%' },

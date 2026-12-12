@@ -1067,7 +1067,9 @@ export function buildPhraseSegments(
 
 export interface LocalizedSpeechLine {
   he: string;
+  spokenHe?: string;
   en: string;
+  spokenEn?: string;
   pauseAfterMs?: number;
   cue?: string;
 }
@@ -1127,6 +1129,8 @@ export function buildLocalizedSegments(
     const segments = buildPhraseSegments(line.he, line.en, mode, englishVoiceLocale);
     return segments.map((segment, index) => ({
       ...segment,
+      ...(segment.locale === 'he-IL' && line.spokenHe ? { text: line.spokenHe, recordedText: line.he } : {}),
+      ...(segment.locale !== 'he-IL' && line.spokenEn ? { text: line.spokenEn, recordedText: line.en } : {}),
       ...(line.cue === undefined ? {} : { cue: line.cue }),
       ...(index === segments.length - 1 && line.pauseAfterMs !== undefined
         ? { pauseAfterMs: line.pauseAfterMs }

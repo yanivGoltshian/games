@@ -14,6 +14,7 @@ import {
   generateCountingRound,
   generateListeningRound,
   generateMemoryRound,
+  generateLetterPairsRound,
   generateNumberPairsRound,
   generatePuzzleRound,
   generateSortingRound,
@@ -53,6 +54,22 @@ function permutations(values: readonly number[]): number[][] {
 }
 
 describe('round generation', () => {
+  it('introduces Alef and Bet first and draws distinct matching pairs from the full alphabet on later boards', () => {
+    expect(generateLetterPairsRound(2, 1).selectedValues).toEqual([1, 2]);
+    expect(generateLetterPairsRound(3, 1).selectedValues).toEqual([1, 2, 3]);
+    const seen = new Set<number>();
+    for (let size = 4; size <= 10; size++) {
+      for (let seed = 0; seed < 10; seed++) {
+        const { topRow, bottomRow, selectedValues } = generateLetterPairsRound(size, seed);
+        expect(new Set(topRow).size).toBe(size);
+        expect(new Set(bottomRow)).toEqual(new Set(topRow));
+        expect(bottomRow).not.toEqual(topRow);
+        selectedValues.forEach((value) => seen.add(value));
+      }
+    }
+    expect([...seen].sort((a, b) => a - b)).toEqual(Array.from({ length: 22 }, (_, i) => i + 1));
+  });
+
   it('limits every generated vocabulary concept to a licensed realistic asset', () => {
     const assetIds = new Set<string>(REALISTIC_CONCEPT_IDS);
     const levels = [1, 2, 3] as const;

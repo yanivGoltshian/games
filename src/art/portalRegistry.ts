@@ -7,7 +7,7 @@ import {
   MemoryPortalArt,
   NumberPairsPortalArt,
   PuzzlePortalArt,
-  SillyAlienPortalArt,
+  LetterPairsPortalArt,
   SortingPortalArt,
   WordGardenPortalArt,
 } from './portals';
@@ -19,7 +19,7 @@ export const PORTAL_ART: Record<GameKey, (props: ArtProps) => React.JSX.Element>
   puzzle: PuzzlePortalArt,
   memory: MemoryPortalArt,
   numberPairs: NumberPairsPortalArt,
-  sillyAlien: SillyAlienPortalArt,
+  letterPairs: LetterPairsPortalArt,
   wordGarden: WordGardenPortalArt,
   connectDots: ConnectDotsPortalArt,
 };

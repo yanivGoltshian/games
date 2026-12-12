@@ -51,6 +51,15 @@ const HEBREW_SORT_PROMPT_PREFIX =
 const HEBREW_SORT_FULL_SPELLING = 'נְמַיֵּין'.normalize('NFC');
 const HEBREW_SORT_IPA = 'nemaiˈen';
 
+// Exact offline lookup keys are transliterations, not ordinary English words.
+const LETTER_NAME_IPA = new Map([
+  ['Alef', 'ˈɑlɛf'], ['Bet', 'bɛt'], ['Gimel', 'ˈɡimɛl'], ['Dalet', 'ˈdɑlɛt'],
+  ['He', 'heɪ'], ['Vav', 'vɑv'], ['Zayin', 'ˈzaɪɪn'], ['Het', 'hɛt'], ['Tet', 'tɛt'],
+  ['Yod', 'joʊd'], ['Kaf', 'kɑf'], ['Lamed', 'ˈlɑmɛd'], ['Mem', 'mɛm'], ['Nun', 'nun'],
+  ['Samekh', 'ˈsɑmɛk'], ['Ayin', 'ˈaɪɪn'], ['Pe', 'peɪ'], ['Tsadi', 'ˈtsɑdi'],
+  ['Qof', 'koʊf'], ['Resh', 'ɹɛʃ'], ['Shin', 'ʃin'], ['Tav', 'tɑv'],
+]);
+
 function escapeXml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
@@ -109,9 +118,11 @@ function addTargetedHebrewPronunciation(text: string): string {
 export function buildSpeechSsml(locale: SpeechLocale, spokenText: string): string {
   const voice = NEURAL_VOICES[locale];
   const normalizedText = spokenText.normalize('NFC');
+  const letterIpa = LETTER_NAME_IPA.get(normalizedText);
   const speech = locale === 'he-IL'
     ? addTargetedHebrewPronunciation(normalizedText)
-    : addNaturalPauses(normalizedText);
+    : letterIpa ? `<phoneme alphabet="ipa" ph="${letterIpa}">${escapeXml(normalizedText)}</phoneme>`
+      : addNaturalPauses(normalizedText);
 
   return [
     `<speak version="1.0" xml:lang="${locale}" xmlns="http://www.w3.org/2001/10/synthesis">`,

@@ -31,6 +31,11 @@ function sanitizeTotalStars(value: unknown, domainStars: number): number {
   return Math.max(domainStars, 0, Math.ceil(asNumber(value, domainStars)));
 }
 
+export function retiredAlienStars(domains: unknown): number {
+  const alien = isRecord(domains) ? domains.sillyAlien : undefined;
+  return isRecord(alien) ? Math.max(0, Math.round(asNumber(alien.stars, 0))) : 0;
+}
+
 function clampLevel(
   value: unknown,
   maxLevel: DomainProgress['level'],
@@ -231,7 +236,7 @@ export function migrateStoredProgress(
     return {
       version: STORAGE_SCHEMA_VERSION,
       updatedAt: Math.max(0, Math.round(asNumber(raw.updatedAt, now))),
-      totalStars: sanitizeTotalStars(raw.totalStars, domainStars + dotStickers.length),
+      totalStars: sanitizeTotalStars(raw.totalStars, domainStars + dotStickers.length + retiredAlienStars(raw.domains)),
       dotStickers,
       ...(dotRun && { dotRun }),
       ...(typeof raw.dotStickerPoints === 'number' && Number.isSafeInteger(raw.dotStickerPoints)
@@ -249,7 +254,7 @@ export function migrateStoredProgress(
   return {
     version: STORAGE_SCHEMA_VERSION,
     updatedAt: Math.max(0, Math.round(asNumber(raw.updatedAt, now))),
-    totalStars: sanitizeTotalStars(raw.totalStars, domainStars),
+    totalStars: sanitizeTotalStars(raw.totalStars, domainStars + retiredAlienStars(legacyDomainSource)),
     dotStickers: [],
     settings,
     domains,

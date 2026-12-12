@@ -6,7 +6,7 @@ export type Route =
   | { kind: 'game'; domain: GameKey };
 
 const RETIRED_GAME_PATH_PATTERN =
-  /^\/games\/(?:syllableTrain|word-stretch)(?:$|[/?])/;
+  /^\/games\/(?:syllableTrain|word-stretch|sillyAlien)(?:$|[/?])/;
 
 function hashPath(hash: string): string {
   const cleaned = (hash.startsWith('#') ? hash.slice(1) : hash) || '/';

@@ -1,4 +1,4 @@
-import { migrateStoredProgress, serializeProgress } from '../domain/persistence';
+import { migrateStoredProgress, retiredAlienStars, serializeProgress } from '../domain/persistence';
 import { getDomainMaxLevel, getMemoryStageWins, STANDARD_MAX_LEVEL } from '../domain/progression';
 import { readDotStickers } from '../domain/dotStickers';
 import type { AppProgress } from '../domain/types';
@@ -17,8 +17,7 @@ function nonDomainStars(progress: AppProgress): number {
 
 // Older clients keep the aggregate stars but strip unknown fields. A reset
 // removes that surplus; do not restore the old collection into a fresh profile.
-function restoreDotStickers(progress: AppProgress, storage: Storage): void {
-  const surplus = nonDomainStars(progress);
+function restoreDotStickers(progress: AppProgress, storage: Storage, surplus: number): void {
   if (surplus <= 0) return;
   try {
     const raw = storage.getItem(DOT_STICKERS_KEY);
@@ -67,7 +66,8 @@ export function loadProgress(prefersReducedMotion = false, storage?: Storage | n
     const stored: unknown = raw ? JSON.parse(raw) : null;
     const progress = migrateStoredProgress(stored, { prefersReducedMotion });
     if (isRecord(stored) && stored.version === progress.version && !('dotStickers' in stored)) {
-      restoreDotStickers(progress, storage);
+      // The old checkpoint counted Alien stars as domain stars, not surplus.
+      restoreDotStickers(progress, storage, nonDomainStars(progress) - retiredAlienStars(stored.domains));
     }
     try {
       const pairStages = storage.getItem(PAIR_STAGES_KEY);

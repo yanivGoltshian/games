@@ -4,7 +4,7 @@ import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyRoundResult, createInitialProgress, createInitialSettings } from '../domain/progression';
-import { NumberPairsGame } from './NumberPairsGame';
+import { LetterPairsGame, NumberPairsGame } from './MatchingPairsGame';
 import type * as AdaptiveRoundModule from './useAdaptiveRound';
 import type * as SpeechModule from '../services/speech';
 
@@ -135,6 +135,50 @@ describe('NumberPairsGame speech progression', () => {
     await act(async () => root.unmount());
     container.remove();
     vi.useRealTimers();
+  });
+
+  it('names Hebrew letters in both voices, models a mismatch and celebrates the final letter before praise', async () => {
+    doubles.useActualRound = true;
+    const progress = createInitialProgress(false, 0);
+    const settings = { ...progress.settings, languageMode: 'bilingual' as const, englishVoiceLocale: 'en-GB' as const };
+    const complete = vi.fn((round: Parameters<typeof applyRoundResult>[2]) =>
+      applyRoundResult(progress, 'letterPairs', round).summary);
+    await act(async () => root.render(<LetterPairsGame
+      domainProgress={progress.domains.letterPairs} settings={settings} mediaReady overallStars={0}
+      speechStatus={{ supported: true, voiceAvailable: true, speaking: false, activeRequestId: null, activeCue: null }}
+      onBack={() => undefined} onCompleteRound={complete}
+    />));
+    const tile = (row: 'top' | 'bottom', name: string) =>
+      container.querySelector<HTMLButtonElement>(`.number-pairs-row--${row} [aria-label="האות ${name}"]`)!;
+    const click = async (row: 'top' | 'bottom', name: string) => { await act(async () => tile(row, name).click()); };
+    expect(doubles.speakSegments).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ text: 'לחץ על הזוגות' })]), settings,
+      expect.objectContaining({ scope: 'game:letter-pairs', priority: 'prompt' }),
+    );
+    const bet = { locale: 'he-IL', text: 'הָאוֹת בֵּית', recordedText: 'האות בית' };
+    await click('bottom', 'בית');
+    expect(doubles.speakSegments).toHaveBeenLastCalledWith([
+      expect.objectContaining(bet), { text: 'Bet', locale: 'en-GB' },
+    ], settings, expect.objectContaining({ key: 'letter-label' }));
+    await click('top', 'אלף');
+    expect(doubles.speakRetrySequence).toHaveBeenCalledWith([
+      expect.objectContaining({ recordedText: 'האות אלף' }), expect.objectContaining({ text: 'Alef' }),
+      expect.objectContaining(bet), expect.objectContaining({ text: 'Bet' }),
+    ], expect.any(Array), settings, expect.objectContaining({ scope: 'game:letter-pairs' }));
+    expect(tile('bottom', 'בית').getAttribute('aria-pressed')).toBe('true');
+    await click('top', 'בית');
+    expect(tile('bottom', 'בית').disabled).toBe(true);
+    expect(complete).not.toHaveBeenCalled();
+    await click('top', 'אלף');
+    await click('bottom', 'אלף');
+    expect(complete).toHaveBeenCalledExactlyOnceWith({
+      attempts: 3, requiredActions: 2, concepts: ['letter-א', 'letter-ב'],
+    });
+    expect(doubles.speakSuccessSequence).toHaveBeenCalledWith(
+      [expect.objectContaining({ recordedText: 'האות אלף' }), expect.objectContaining({ text: 'Alef' })],
+      expect.arrayContaining([expect.objectContaining({ text: 'עכשיו יותר אותיות' })]),
+      settings, expect.objectContaining({ scope: 'game:letter-pairs' }),
+    );
   });
 
   it('does not let rapid invalid labels delay progression after the final match', async () => {
