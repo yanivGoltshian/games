@@ -281,7 +281,7 @@ function DrawingRound({ stage, drawing, paused, volume, guided, settings, reduce
       </button>
       <div className="living-dots__status" aria-live="polite">
         {complete ? <><b>{drawing.nameHe}</b><span>חיברת {trace.confirmed} נקודות!</span></>
-          : !guided ? <b>עוקבים אחרי קו הציור</b>
+          : !guided ? <b>מחברים את המספרים לפי הסדר</b>
           : <><b>{!trace.confirmed ? 'מתחילים בנקודה 1' : guide ? `נחפש את ${trace.confirmed + 1}` : `נמשיך למספר ${trace.confirmed + 1}`}</b>
           {!trace.pointer && trace.confirmed > 0 && next && !layout.starts.includes(trace.confirmed) &&
             <span>ממשיכים מנקודה {trace.confirmed}</span>}</>}

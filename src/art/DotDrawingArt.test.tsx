@@ -10,7 +10,7 @@ describe('dot drawing art', () => {
         renderToStaticMarkup(<svg><DotDrawingArt id={id} mode={mode} /></svg>).slice(5,-6);
       const hint = render('hint'), reveal = render('reveal'), sticker = render('sticker');
       expect(hint).toContain('dot-clues');
-      expect(hint).toContain(`class="dot-art__pencil" d="${outline}"`);
+      expect(hint).not.toContain(outline);
       expect(hint.split('dot-clues')[1]).toMatch(/<(path|ellipse|circle)/);
       expect(hint).toContain('data-motion="off"');
       expect(hint).not.toContain('dot-paint-in');

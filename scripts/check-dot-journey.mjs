@@ -73,38 +73,26 @@ async function resize(width, height) {
   }, width);
 }
 
-// Follow the original rendered pencil, including all curves between two numbers.
-// Use the visible marks only to partition that path, never as the touch trajectory.
-async function paperSegments(count) {
-  return stage.locator('[data-mode="hint"] .dot-art__pencil').evaluate((pencil, count) => {
-    const board = pencil.closest('.living-dots__board'), transform = pencil.getScreenCTM();
+// Touch the printed landmarks, including marks whose number is offset for legibility.
+async function paperMarks(count) {
+  return stage.locator('.living-dots__board').evaluate((board, count) => {
     const marks = [...board.querySelectorAll(':scope > [data-number], :scope > circle')];
     if (marks.length !== count) throw Error(`Incomplete paper: ${marks.length}/${count}`);
-    const length = pencil.getTotalLength(), samples = [];
-    for (let at = 0; at < length; at += .25) {
-      const { x, y } = pencil.getPointAtLength(at).matrixTransform(transform);
-      samples.push({ x, y });
-    }
-    let before = 0;
-    return marks.map((el, i) => {
+    return marks.map(el => {
       const leader = el.querySelector('path');
       const circle = el.querySelector('.living-dots__hit') ?? el;
       const local = leader ? leader.getPointAtLength(0) : new DOMPoint(circle.cx.baseVal.value, circle.cy.baseVal.value);
-      const mark = local.matrixTransform(el.getScreenCTM());
-      let end = before, minimum = Infinity;
-      for (let j = before; j < samples.length; j++) {
-        const p = samples[j], d = Math.hypot(p.x - mark.x, p.y - mark.y);
-        if (d < minimum) { minimum = d; end = j; }
-      }
-      if (minimum > 1.5 || (i && end === before)) throw Error(`Detached paper mark ${i + 1} (${minimum}px)`);
-      const route = samples.slice(before + 1, end).filter((_, j) => j % 24 === 0);
-      before = end;
-      return [...route, samples[end]];
+      const { x, y } = local.matrixTransform(el.getScreenCTM());
+      return { x, y };
     });
   }, count);
 }
 async function assertBoard() {
   const fits = await stage.evaluate(el => {
+    const board = el.querySelector('.living-dots__board');
+    if (!board.querySelector('.dot-clues') || board.querySelector('.dot-paint-in, path:not(.dot-clues path, .living-dots__dot path, .living-dots__ink, .living-dots__tether)')) {
+      throw Error(`${el.dataset.drawing}: unsolved board includes more than clues, child ink and target labels`);
+    }
     const labels = [...el.querySelectorAll('.living-dots__dot text')].map(t => t.getBoundingClientRect());
     const active = el.querySelector(`[data-number="${Number(el.dataset.confirmed) + 1}"] .living-dots__hit`).getBoundingClientRect();
     return labels.every((a, i) => labels.slice(i + 1).every(b => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom))
@@ -194,10 +182,10 @@ try {
       window.dotEnded = []; window.dotTruncated = []; window.dotOnsets = [];
       return window.dotCues.length;
     });
-    let paper = await paperSegments(count);
+    let paper = await paperMarks(count);
     let capture;
     if (slow) {
-      const wrong = paper[Math.floor(count / 2)].at(-1);
+      const wrong = paper[Math.floor(count / 2)];
       await finger('touchStart', [wrong]); await finger('touchEnd'); await confirmed(0, id);
       const first = await dot(1);
       await finger('touchStart', [first]);
@@ -216,19 +204,18 @@ try {
         page.once('dialog', d => d.dismiss());
         await reset.tap(); await confirmed(3, id);
         await resize(568, 320);
-        paper = await paperSegments(count);
-        await finger('touchStart', [paper[2].at(-1)]);
+        paper = await paperMarks(count);
+        await finger('touchStart', [paper[2]]);
       }
-      if (n === 1) await finger('touchStart', [slow ? await dot(1) : paper[0][0]]);
-      else if (slow || fast) await finger('touchMove', [await dot(n)]);
-      else for (const sample of paper[n - 1]) await finger('touchMove', [sample]);
+      if (n === 1) await finger('touchStart', [slow ? await dot(1) : paper[0]]);
+      else await finger('touchMove', [slow || fast ? await dot(n) : paper[n - 1]]);
       await confirmed(n, id);
       if (n > 1 && n < count) {
         const inkTip = await stage.locator('.living-dots__ink').evaluate(path => {
           const p = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
           return { x: p.x, y: p.y };
         });
-        const mark = paper[n - 1].at(-1);
+        const mark = paper[n - 1];
         assert(Math.hypot(inkTip.x - mark.x, inkTip.y - mark.y) < 1.5, `${id} ${n}: ink tip detached from paper landmark`);
       }
     }
@@ -268,7 +255,7 @@ try {
     if (s < order.length) await stageAt(s + 1); else await album.waitFor();
     if (capture) receipt.wins.push(await capture());
     if (!audible) assert.deepEqual(await page.evaluate(() => [window.dotCues.length, window.dotOnsets.length]), [baseline, 0]);
-    receipt.stages.push({ stage: s, id, dots: count, input: slow || fast ? 'number' : 'visible contour', ...page.viewportSize() });
+    receipt.stages.push({ stage: s, id, dots: count, input: slow || fast ? 'number' : 'paper landmark', ...page.viewportSize() });
     console.log(`Stage ${s}/${order.length}: ${id}, ${count} ordered dots.`);
     if (s === 2) {
       await page.reload(); await stageAt(3);
@@ -283,6 +270,8 @@ try {
   assert.equal(await album.locator('li button').count(), order.length);
   await page.reload(); await album.waitFor();
   await album.locator('li button').first().tap();
+  await assertBoard();
+  assert.equal(await stage.locator('.living-dots__ink').getAttribute('d'), '');
   const replayCount = Number(await stage.getAttribute('data-count'));
   for (let n = 1; n <= replayCount; n++) await stage.locator(`[data-number="${n}"]`).press('Enter');
   await stage.locator('.living-dots__next').tap(); await album.waitFor();
@@ -325,7 +314,7 @@ try {
   assert.equal((await saved()).totalStars, 29);
   await snapshot('legacy-album');
   // Saved orders are authoritative, including a complex first subject and a
-  // simple subject at the cap. Trace both real pencil contours, not the badges.
+  // simple subject at the cap. Connect their printed marks, not the badges.
   const savedOrder = ['elephant', ...order.filter(id => id !== 'elephant' && id !== 'house'), 'house'];
   receipt.savedBoards = [];
   for (const [completed, count] of [[0, 5], [16, 20]]) {
@@ -340,10 +329,10 @@ try {
     assert.equal(await stage.getAttribute('data-drawing'), id);
     assert.equal(Number(await stage.getAttribute('data-count')), count);
     await snapshot(`${id}-${count}-saved`);
-    const route = await paperSegments(count);
-    await finger('touchStart', [route[0][0]]);
+    const route = await paperMarks(count);
+    await finger('touchStart', [route[0]]);
     for (let i = 1; i < count; i++) {
-      for (const p of route[i]) await finger('touchMove', [p]);
+      await finger('touchMove', [route[i]]);
       await confirmed(i + 1, id);
     }
     await finger('touchEnd');

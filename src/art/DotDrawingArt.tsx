@@ -125,26 +125,70 @@ const plates = 'M33 53 Q66 70 111 53 M40 42 L54 43 L64 32 L61 24 M54 43 L55 58 M
 const balloonPanels = 'M78 10 C52 22 51 45 72 71 M82 10 C108 24 109 45 88 71';
 const balloonBasket = 'M68 79 Q80 81 92 79 L90 91 Q80 94 70 91Z';
 const houseDoor = 'M70 92 V70 Q70 58 80 58 Q90 58 90 70 V92Z';
+const turtlePaws = 'M38 77 q4 3 10 1 l-3 6 q-6 4 -8 -2Z M104 77 q5 3 11 0 l2 6 q-8 7 -13 -1Z';
+const butterflySpot = 'M65 49 Q40 29 33 32 Q29 40 42 44Z';
+const cabinWindows = [54,65,76,87,98];
+const cluePaper = '#f6f5e6';
 
 function Clues({ subject }: { subject: DotSoundId }) {
   switch (subject) {
-    case 'fish': return <><Eye x={114} y={46} r={3.5} /><path d="M127 55 q4 5 10 0 M92 55 Q76 48 66 66 Q80 74 92 59Z M22 37 L39 46 M21 68 L39 58" /></>;
-    case 'sailboat': return <><path d="M76 25 V65 M28 69 L136 69 M67 40 L44 62 L67 62" /><circle cx="72" cy="79" r="3" /><circle cx="90" cy="79" r="3" /></>;
-    case 'duck': return <><path d={duckWing} /><Eye x={104} y={22} /><path d="M116 25 Q110 30 117 35 Q127 37 135 32" /></>;
-    case 'teddy': return <><Eye x={60} y={38} /><Eye x={94} y={38} /><path d="M70 46 Q76 42 82 46 Q79 53 76 52 Q72 51 70 46Z M76 52 q-3 6 -8 2 M76 52 q3 6 8 2 M63 71 q12 9 25 0" /></>;
-    case 'airplane': return <><path d="M109 46 Q119 42 130 46 L135 50 L111 51Z M66 52 L80 52" /><circle cx="94" cy="49" r="2" /></>;
-    case 'butterfly': return <><path d="M77 46 q-2 -13 -10 -14 M83 46 q2 -13 10 -14 M58 36 Q49 22 37 25 Q32 35 58 36Z M102 36 Q111 22 123 25 Q128 35 102 36Z" /><ellipse cx="80" cy="52" rx="3" ry="12" /></>;
-    case 'car': return <><path d="M52 43 Q61 28 75 28 L79 28 L79 43Z M85 28 Q100 27 109 42 L85 43Z" /><circle cx="42" cy="72" r="6" /><circle cx="116" cy="72" r="6" /></>;
-    case 'tractor': return <><path d="M44 21 H74 L80 43 H40Z M118 52 v9 M124 52 v9 M130 52 v9" /><circle cx="43" cy="69" r="10" /><circle cx="126" cy="74" r="6" /></>;
-    case 'house': return <><path d="M31 49 H129 M43 60 h15 v16 H43Z M43 68 h15 M50 60 v16 M102 60 h15 v16 h-15Z M102 68 h15 M109 60 v16" /><path d={houseDoor} /><circle cx="80" cy="35" r="5" /></>;
-    case 'elephant': return <><path d="M89 25 C60 17 61 54 80 61 Q94 58 94 40 M112 48 q6 4 9 1" /><Eye x={106} y={35} r={2.8} /></>;
+    case 'fish': return <>
+      <path d="M105 35 Q94 48 101 62 Q112 67 125 61" fill={cluePaper} />
+      <path d="M117 55 q5 5 11 0 M23 40 L37 47 M23 64 L37 57" />
+      <path d="M92 55 Q76 48 66 66 Q80 74 92 59Z" fill={cluePaper} />
+      <path d="M72 64 l12 -6 M58 42 q7 3 0 8 M66 38 q7 3 0 8 M66 47 q7 3 0 8" />
+      <Eye x={114} y={46} r={4.5} />
+    </>;
+    case 'sailboat': return <><path d="M76 25 V65 M28 69 L120 69 M67 40 L44 62 L67 62" /><circle cx="72" cy="79" r="3" /><circle cx="90" cy="79" r="3" /></>;
+    case 'duck': return <><path d={duckWing} fill={cluePaper} /><Eye x={104} y={22} />
+      <path d="M117 25 Q111 28 117 34 Q126 36 134 31 Q124 32 117 25Z M56 65 q9 2 17 -6" /></>;
+    case 'teddy': return <><ellipse cx="77" cy="48" rx="15" ry="9" fill={cluePaper} />
+      <Eye x={60} y={38} /><Eye x={94} y={38} /><path d="M70 46 Q76 42 82 46 Q79 53 76 52 Q72 51 70 46Z M76 52 q-3 6 -8 2 M76 52 q3 6 8 2" />
+      <path d="M77 61 Q62 51 64 66 Q71 67 77 63 Q90 70 91 56 Q85 54 77 61Z" fill={cluePaper} />
+      <ellipse cx="45" cy="23" rx="6" ry="5" /><ellipse cx="114" cy="22" rx="6" ry="5" />
+    </>;
+    case 'airplane': return <>
+      <path d="M109 46 Q119 42 130 46 L135 50 L111 51Z" fill={cluePaper} />
+      {cabinWindows.map(x => <circle key={x} cx={x} cy={50-(x-54)/28} r="2.2" fill="currentColor" />)}
+      <path d="M95 54 Q83 55 74 63 L56 83 Q74 72 92 60Z" fill={cluePaper} />
+    </>;
+    case 'butterfly': return <>
+      {[false,true].map(flip => <g key={String(flip)} transform={flip ? 'translate(160 0) scale(-1 1)' : undefined}>
+        <path d={butterflySpot} fill={cluePaper} />
+        <path d="M77 52 Q70 51 65 49 M77 57 Q63 58 51 66" />
+        <ellipse cx="43" cy="69" rx="7" ry="5" /><circle cx="43" cy="69" r="2.5" fill="currentColor" />
+      </g>)}
+      <path d="M78 46 Q75 32 65 29 M82 46 Q85 32 95 29" />
+      <ellipse cx="80" cy="57" rx="3.8" ry="12" fill={cluePaper} /><circle cx="80" cy="46" r="4" fill={cluePaper} />
+      <path d="M77 55 h6 M77 61 h6" />
+    </>;
+    case 'car': return <><path d="M52 43 Q61 28 75 28 L79 28 L79 43Z M85 28 Q100 27 109 42 L85 43Z M82 48 v15 M87 49 h6" />
+      {[42,116].map(x => <g key={x}><circle cx={x} cy="72" r="8" /><circle cx={x} cy="72" r="3" /></g>)}</>;
+    case 'tractor': return <><path d="M44 21 H74 L80 43 H40Z M64 21 v20 M118 52 v9 M124 52 v9 M130 52 v9" />
+      <path d="M23 58 Q42 34 65 57 M36 62 l14 14 M36 76 l14 -14" /><circle cx="43" cy="69" r="12" /><circle cx="126" cy="74" r="7" /></>;
+    case 'house': return <><path d="M31 49 H129 M43 60 h15 v16 H43Z M43 68 h15 M50 60 v16 M102 60 h15 v16 h-15Z M102 68 h15 M109 60 v16" />
+      <path d="M70 87 V70 Q70 58 80 58 Q90 58 90 70 V87" /><circle cx="85" cy="77" r="1.6" /><circle cx="80" cy="35" r="5" /></>;
+    case 'elephant': return <>
+      <path d="M90 26 C80 15 60 17 58 36 C55 52 68 66 79 63 Q91 59 94 40 Q97 30 90 26Z" fill={cluePaper} />
+      <path d="M85 31 Q66 23 65 39 Q65 53 79 56 M110 49 q5 4 9 0 M116 63 q1 25 15 22 q10 -2 12 -12 M117 67 l5 -1 M121 74 l4 -2" />
+      <Eye x={106} y={35} r={3.3} />
+    </>;
     case 'dinosaur': return <><Eye x={103} y={24} r={3.5} /><path d={dinoMouth} /><path d="M116 36 l2 4 3 -3 M127 38 l2 4 3 -5" /><path d={dinoArm} /><ellipse cx="73" cy="56" rx="4" ry="2.6" /><ellipse cx="62" cy="64" rx="3" ry="2" /></>;
-    case 'train': return <><path d="M31 28 H58 V48 H31Z M43 28 V48 M72 49 H97 M74 55 H96 M26 63 H133" /><circle cx="46" cy="71" r="9" /><circle cx="117" cy="71" r="9" /></>;
-    case 'spaceship': return <><circle cx="80" cy="45" r="10" /><path d="M72 42 q2 -5 7 -5 M56 71 q22 8 48 0 M71 81 h17" /></>;
+    case 'train': return <><path d="M31 28 H58 V48 H31Z M43 28 V48 M72 49 H97 M74 55 H96 M26 63 H133" />
+      <circle cx="46" cy="71" r="9" /><circle cx="117" cy="71" r="9" /><path d="M45 71 H117" /></>;
+    case 'spaceship': return <><circle cx="80" cy="48" r="13" /><circle cx="80" cy="48" r="9.5" fill={cluePaper} />
+      <path d="M73 46 q2 -5 7 -6 M58 71 q22 7 44 0 M68 76 h24 M74 80 q0 8 6 12 q6 -5 6 -12" /></>;
     case 'lion': return <><path d={lionFace} /><path d={lionMuzzle} /><path d="M74 54 Q80 51 86 54 L80 60Z M80 59 v6 M66 60 l-10 -2 M94 60 l10 -2" /><Eye x={64} y={46} /><Eye x={96} y={46} /></>;
     case 'snail': return <><path d={spiral} /><path d="M41 65 Q68 82 101 64 M134 60 q5 4 9 -1" /><path d={stalks} /><Eye x={116} y={32} r={2.2} /><Eye x={140} y={31} r={2.4} /></>;
-    case 'turtle': return <><path d={plates} /><path d="M31 64 Q73 82 116 61 M128 59 q6 5 13 0" /><Eye x={133} y={51} r={2.8} /></>;
-    case 'balloon': return <><path d={balloonPanels} /><path d="M44 44 Q80 57 117 44 M67 72 Q80 76 93 72" /><path d={balloonBasket} /></>;
+    case 'turtle': return <>
+      <path d={plates} /><path d="M31 64 Q73 82 116 61" />
+      <path d={turtlePaws} fill={cluePaper} />
+      <path d="M116 56 Q124 44 134 46 Q142 47 143 54 Q145 62 136 64 Q128 66 120 62 L114 64"
+        fill={cluePaper} />
+      <Eye x={133} y={51} r={2.8} /><path d="M129 58 q5 4 11 0" />
+    </>;
+    case 'balloon': return <><path d={balloonPanels} /><path d="M48 44 Q80 56 113 44 M72 73 Q80 76 88 73" />
+      <path d="M73 80 Q80 82 87 80 L86 88 H74Z M77 83 l4 4 M83 83 l-4 4" /></>;
     case 'weather': return <>{cloudEyes(36, 34, 17)}{cloudEyes(104, 35, 18)}{cloudEyes(64, 64, 18)}
       <path d="M44 85 q-6 7 -2 9 q6 2 2 -9Z M99 85 q-6 7 -2 9 q6 2 2 -9Z" /></>;
   }
@@ -264,7 +308,7 @@ function Airplane({ p }: { p: Paint }) {
     <path d="M63 63 L87 51 Q98 47 103 52 L96 65 L60 92 L44 91Z" fill="#5facae" stroke="#407b8a" strokeWidth={1.2} />
     <path d="M51 84 L66 84 L58 90 L47 90Z M15 35 L25 35 L34 43 L20 42Z" fill="#f6ad71" />
     <path d="M110 46 Q122 41 131 46 L135 50 L110 51Z" fill="#476f81" /><Line d="M116 46 l7 -1" ink="#c6e8df" w={1.4} />
-    {[54,65,76,87,98].map(x => <circle key={x} cx={x} cy={50-(x-54)/28} r="2.2" fill="#47778a" stroke="#ffdfa1" strokeWidth={.7} />)}
+    {cabinWindows.map(x => <circle key={x} cx={x} cy={50-(x-54)/28} r="2.2" fill="#47778a" stroke="#ffdfa1" strokeWidth={.7} />)}
     <Part name="rudder" pivot="29px 44px" amount={8} duration={680}><path d="M18 38 L24 38 L32 44 L24 44Z" fill="#82bec1" /></Part>
   </>;
 }
@@ -277,7 +321,7 @@ function Butterfly({ p }: { p: Paint }) {
       <Part name={flip?'right-wing':'left-wing'} motion="flap" pivot="80px 51px" duration={620} times={3}>
         <Skin p={p} d={flip ? rightWingMirrored : leftWing} />
         <path d="M71 46 Q47 14 29 20 Q16 28 27 42 Q41 50 71 46Z" fill="#ffcd88" />
-        <path d="M65 49 Q40 29 33 32 Q29 40 42 44Z M66 59 Q32 53 31 71 Q34 84 47 79 Q61 70 66 59Z" fill="#aa6090" />
+        <path d={`${butterflySpot} M66 59 Q32 53 31 71 Q34 84 47 79 Q61 70 66 59Z`} fill="#aa6090" />
         <ellipse cx="43" cy="69" rx="6" ry="5" fill="#ffe3a2" /><circle cx="43" cy="69" r="2.8" fill="#577c88" />
         <g fill="#ffedca"><circle cx="24" cy="30" r="2" /><circle cx="27" cy="38" r="1.6" /><circle cx="35" cy="44" r="1.4" /></g>
         <g transform={flip?'translate(160 0) scale(-1 1)':undefined}><Details p={p} place={flip?'rightWing':'leftWing'} /></g>
@@ -509,7 +553,7 @@ function Snail({ p }: { p: Paint }) {
 function Turtle({ p }: { p: Paint }) {
   return <>
     <Skin p={p} />
-    <path d="M38 77 q4 3 10 1 l-3 6 q-6 4 -8 -2Z M104 77 q5 3 11 0 l2 6 q-8 7 -13 -1Z" fill="#72aa8c" />
+    <path d={turtlePaws} fill="#72aa8c" />
     <Part name="plated-shell" pivot="75px 65px" amount={2.7} duration={780} times={2}>
       <path d={turtleShell} fill="#769d74" stroke="#4d7563" strokeWidth={1.4} />
       <path d="M54 43 L64 32 L81 33 L90 44 L87 58 Q69 63 55 58Z" fill="#a2bc79" />
@@ -583,12 +627,9 @@ export function DotDrawingArt({ id, mode, reducedMotion = false }: Props) {
     data-motion={mode === 'reveal' && !reducedMotion ? 'on' : 'off'} aria-hidden="true" pointerEvents="none"
     transform={`scale(${100 / DOT_PAPER.width} ${100 / DOT_PAPER.height})`} strokeLinejoin="round" strokeLinecap="round">
     {mode === 'hint'
-      ? <>
-        <path className="dot-art__pencil" d={entry.outline} />
-        <g className="dot-clues" fill="none" color="#597c80" stroke="currentColor" strokeWidth={1.2}>
+      ? <g className="dot-clues" fill="none" color="#597c80" stroke="currentColor" strokeWidth={1.2}>
           <Clues subject={entry.soundId} />
         </g>
-        </>
       : <>
         <defs>
           <linearGradient id={ids.paint} x1="13%" y1="0%" x2="53%" y2="100%"><stop stopColor={light} /><stop offset=".54" stopColor={mid} /><stop offset="1" stopColor={shade} /></linearGradient>
