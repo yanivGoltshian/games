@@ -12,6 +12,7 @@ import type * as GardenContent from '../content/gardenSentences';
 const mocks = vi.hoisted(() => ({
   cancel: vi.fn(),
   speak: vi.fn(),
+  feedback: vi.fn(),
   read: vi.fn(),
   play: vi.fn(),
   train: vi.fn(),
@@ -19,7 +20,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../services/sound', () => ({ soundService: { playTap: vi.fn(), playGardenTrain: mocks.train } }));
-vi.mock('../services/recordedSpeech', () => ({ recordedSpeechPlayer: { cancel: mocks.cancel, play: mocks.speak } }));
+vi.mock('../services/recordedSpeech', () => ({ recordedSpeechPlayer: { cancel: mocks.cancel, play: mocks.speak },
+  shortFeedbackPlayer: { cancel: vi.fn(), play: mocks.feedback } }));
 vi.mock('../services/gardenVoiceStorage', () => ({ readGardenVoice: mocks.read }));
 vi.mock('../services/gardenVoiceMedia', () => ({ playGardenVoice: mocks.play }));
 vi.mock('./useGardenAvatar', () => ({ useGardenAvatar: () => mocks.avatar }));
@@ -42,6 +44,7 @@ describe('Word Garden sentence train', () => {
     root = createRoot(container);
     mocks.cancel.mockReset();
     mocks.speak.mockReset().mockResolvedValue(undefined);
+    mocks.feedback.mockReset().mockResolvedValue(undefined);
     mocks.read.mockReset().mockResolvedValue(null);
     mocks.play.mockReset().mockResolvedValue(true);
     mocks.train.mockReset();
@@ -273,7 +276,9 @@ describe('Word Garden sentence train', () => {
     expect(spoken().at(-1)).toBe('שון אוכל בננה');
     expect(board().getAttribute('data-departed')).toBe('true');
     expect(container.querySelectorAll('.sentence-train__next')).toHaveLength(1);
+    expect(mocks.feedback).not.toHaveBeenCalled();
     await tap(next());
+    expect(mocks.feedback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: 'level', locale: 'he-IL' }));
     expect(board().getAttribute('data-sentence')).toBe('banana-peel');
     expect(target().dataset.gardenPart).toBe('actor');
   });

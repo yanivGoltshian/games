@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { GameShell } from '../components/GameShell';
 import { cardPressFeedback } from '../components/cardPressFeedback';
 import { gameMeta } from '../content/games';
-import { MORE_NUMBERS_SPEECH } from '../content/levelUpSpeech';
-import { HEBREW_LETTERS, MORE_LETTERS_SPEECH } from '../content/letterPairs';
+import { HEBREW_LETTERS } from '../content/letterPairs';
 import { NUMBER_PAIRS_MAX_VALUE } from '../domain/progression';
 import {
   NUMBER_WORDS_EN,
@@ -34,7 +33,6 @@ const NUMBER_PAIRS = {
   }),
   top: { he: 'מספרים למעלה', en: 'Top numbers' },
   bottom: { he: 'מספרים למטה', en: 'Bottom numbers' },
-  more: MORE_NUMBERS_SPEECH,
 } as const;
 
 const LETTER_PAIRS = {
@@ -45,7 +43,6 @@ const LETTER_PAIRS = {
   tile: (value: number) => HEBREW_LETTERS[value - 1]!,
   top: { he: 'אותיות למעלה', en: 'Top letters' },
   bottom: { he: 'אותיות למטה', en: 'Bottom letters' },
-  more: MORE_LETTERS_SPEECH,
 } as const;
 
 export function NumberPairsGame(props: ToddlerGameProps) {
@@ -66,6 +63,7 @@ function MatchingPairsGame({
 }: ToddlerGameProps & { game: typeof NUMBER_PAIRS | typeof LETTER_PAIRS }) {
   const [state, setState] = useState<NumberPairsState>(INITIAL_NUMBER_PAIRS_STATE);
   const [celebration, setCelebration] = useState<CelebrationInfo | null>(null);
+  const [selectedName, setSelectedName] = useState('');
   const [visitPairCount, setVisitPairCount] = useState(2);
   const { round, roundKey, startNextRound } = useAdaptiveRound(
     game.domain,
@@ -104,6 +102,7 @@ function MatchingPairsGame({
   useEffect(() => {
     setState(INITIAL_NUMBER_PAIRS_STATE);
     setCelebration(null);
+    setSelectedName('');
     if (mediaReady) {
       void speakPromptRef.current();
     }
@@ -111,12 +110,12 @@ function MatchingPairsGame({
   const tileSegments = (value: number) => buildLocalizedSegments(
     [game.tile(value)], settings.languageMode, settings.englishVoiceLocale,
   );
-  const speakTile = (value: number) => {
+  const speakTile = (value: number, interrupt = false) => {
     return speechService.speakSegments(tileSegments(value), settings, {
       scope: game.scope,
       key: `${game.kind}-label`,
       priority: 'label',
-      staleAfterSuccess: true,
+      interrupt,
     });
   };
 
@@ -132,6 +131,7 @@ function MatchingPairsGame({
       return;
     }
     beginInteraction();
+    if (game.kind === 'letter') setSelectedName(game.tile(chosenValue).he);
     soundService.playTap(settings);
     setState(nextState);
 
@@ -161,27 +161,19 @@ function MatchingPairsGame({
       return;
     }
 
+    const finalName = game.kind === 'letter' ? speakTile(chosenValue, true) : null;
     setVisitPairCount(Math.min(NUMBER_PAIRS_MAX_VALUE, round.selectedValues.length + 1));
     const summary = onCompleteRound({
       attempts: nextState.attempts,
       requiredActions: round.selectedValues.length,
       concepts: round.selectedValues.map((value) => `${game.kind}-${game.tile(value).glyph}`),
     });
-    const followUpSegments = summary.recommendation
-      ? buildPhraseSegments(
-          game.more.he,
-          game.more.en,
-          settings.languageMode,
-          settings.englishVoiceLocale,
-        )
-      : [];
     setCelebration({
       seed: `${game.kind}-pairs-${roundKey}-${round.signature}-${nextState.attempts}`,
-      targetSegments: tileSegments(chosenValue),
+      ...(finalName && { beforeSpeech: finalName }),
       tier: summary.milestone ? 'milestone' : 'standard',
       recommendation: summary.recommendation,
       celebrationVariant: 'trophy-spark',
-      followUpSegments,
     });
   };
 
@@ -200,6 +192,7 @@ function MatchingPairsGame({
       restartLabel={englishOnly ? 'New game' : 'משחק חדש'}
       homeLabel={englishOnly ? 'Back home' : 'חזרה לבית'}
       liveStatus={prompt}
+      railCaption={game.kind === 'letter' && <span className="letter-pairs-name" lang="he" dir="rtl">{selectedName}</span>}
       retryActive={retryVisible}
       successOverlay={
         celebration ? (
@@ -240,7 +233,8 @@ function MatchingPairsGame({
                       disabled={matched}
                       onClick={() => chooseTile(row, index)}
                       type="button"
-                      aria-label={englishOnly ? tile.en : tile.he}
+                      lang={game.kind === 'letter' ? 'he' : undefined}
+                      aria-label={englishOnly && game.kind !== 'letter' ? tile.en : tile.he}
                       aria-pressed={selected || matched}
                     >
                       <span className={tile.glyph === '10' ? 'number-pair-tile__two-digits' : undefined} aria-hidden="true">{tile.glyph}</span>

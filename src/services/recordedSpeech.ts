@@ -246,3 +246,9 @@ export class RecordedSpeechPlayer implements RecordedSpeechBackend {
 }
 
 export const recordedSpeechPlayer = new RecordedSpeechPlayer();
+export const letterNamePlayer = new RecordedSpeechPlayer(
+  undefined, undefined, undefined, () => true, '/speech/letter-pairs-names-he-v2.json',
+);
+export const shortFeedbackPlayer = new RecordedSpeechPlayer(
+  undefined, undefined, undefined, () => true, '/speech/short-feedback-v1.json',
+);

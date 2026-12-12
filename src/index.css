@@ -1790,6 +1790,11 @@ body[data-reduced-motion='true'] .garden-bonus__leaves { animation: none; }
   font-family: Arial, "Noto Sans Hebrew", sans-serif;
 }
 
+.letter-pairs-name {
+  color: var(--color-ink);
+  font: 700 clamp(1.4rem, 4vw, 2rem)/1.4 Arial, "Noto Sans Hebrew", sans-serif;
+}
+
 .number-pair-tile > .number-pair-tile__two-digits {
   font-size: min(79cqi, 78cqb, 6rem);
 }

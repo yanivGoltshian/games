@@ -4,9 +4,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DOT_ENCOURAGEMENT, getDotNumberSpeech } from '../content/dotSpeech';
 import { createInitialSettings } from '../domain/progression';
-import type { DotRun } from '../domain/types';
+import type { DotRun, ToddlerSettings } from '../domain/types';
 import { ConnectDotsAudio } from '../services/connectDotsAudio';
 import { dotRecordedSpeechPlayer } from '../services/dotRecordedSpeech';
+import { shortFeedbackPlayer } from '../services/recordedSpeech';
 import { ConnectDotsGame } from './ConnectDotsGame';
 
 // Collinear geometry makes ONE native move cross four targets; the real
@@ -28,6 +29,7 @@ describe('drawing round audio and navigation', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.useFakeTimers();
     complete.mockClear();
+    vi.spyOn(shortFeedbackPlayer, 'play').mockResolvedValue();
     host = document.createElement('div');
     document.body.append(host);
     root = createRoot(host);
@@ -40,13 +42,14 @@ describe('drawing round audio and navigation', () => {
     host.remove();
     vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals();
   });
-  function Game({ stickers }: { stickers: string[] }) {
+  function Game({ stickers, languageMode }: { stickers: string[]; languageMode: ToddlerSettings['languageMode'] }) {
     const [dotHints, setHints] = useState(true);
     const [run, setRun] = useState<DotRun>({ id: 'initial', order: ['fish', 'sailboat'], completed: stickers.length });
-    return <ConnectDotsGame settings={{ ...createInitialSettings(true), quietMode: false, soundLevel: 0.6, dotHints }}
+    return <ConnectDotsGame settings={{ ...createInitialSettings(true), languageMode, englishVoiceLocale: 'en-US', quietMode: false, soundLevel: 0.6, dotHints }}
       onHintsChange={setHints} stickers={stickers} savedRun={run} onRunChange={setRun} onComplete={complete} onBack={() => {}} />;
   }
-  const render = (stickers: string[] = []) => act(() => root.render(<Game stickers={stickers} />));
+  const render = (stickers: string[] = [], languageMode: ToddlerSettings['languageMode'] = 'he') =>
+    act(() => root.render(<Game stickers={stickers} languageMode={languageMode} />));
   const swipe = async (end = 5) => {
     const board = host.querySelector<SVGSVGElement>('.living-dots__board')!;
     board.setPointerCapture = vi.fn();
@@ -75,7 +78,7 @@ describe('drawing round audio and navigation', () => {
     const cancel = vi.spyOn(dotRecordedSpeechPlayer, 'cancel');
     await render(); await swipe();
     expect(complete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ confirmed: 5, phase: 'complete' }), 'fish', 'initial');
-    expect(host.querySelector('.living-dots__victory')?.textContent).toContain('כל הכבוד');
+    expect(host.querySelector('.living-dots__victory')?.textContent).toContain('כָּל הַכָּבוֹד!');
     expect(ConnectDotsAudio.prototype.playSuccess).toHaveBeenCalledOnce();
     expect(ConnectDotsAudio.prototype.playObject).not.toHaveBeenCalled();
     if (mode === 'manual') await act(() => {
@@ -112,9 +115,9 @@ describe('drawing round audio and navigation', () => {
     expect(complete).toHaveBeenCalledTimes(1);
   });
 
-  it('speaks every deliberate point in Hebrew at the chosen volume, including the final word and praise before departure', async () => {
+  it.each(['en', 'he', 'bilingual'] as const)('keeps every deliberate Hebrew count and speaks only one %s acknowledgement', async mode => {
     const played = vi.spyOn(dotRecordedSpeechPlayer, 'play').mockResolvedValue();
-    await render();
+    await render([], mode);
     for (let n = 1; n <= 5; n++) {
       await act(async () => host.querySelector(`[data-number="${n}"]`)!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' })));
     }
@@ -123,7 +126,8 @@ describe('drawing round audio and navigation', () => {
     await act(() => vi.advanceTimersByTimeAsync(350));
     expect(ConnectDotsAudio.prototype.playObject).not.toHaveBeenCalled();
     expect(played.mock.calls.map(([c]) => [c.text, c.locale, c.volume])).toEqual(
-      [...early, DOT_ENCOURAGEMENT.oneLeft.he, getDotNumberSpeech(5).he, DOT_ENCOURAGEMENT.praise.he].map(text => [text, 'he-IL', .6]));
+      [...early, DOT_ENCOURAGEMENT.oneLeft.he, getDotNumberSpeech(5).he].map(text => [text, 'he-IL', .6]));
+    expect(shortFeedbackPlayer.play).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: 'win', locale: mode === 'en' ? 'en-US' : 'he-IL', volume: .6 }));
   });
 
   it('turns off answer styling and coaching without resetting an active stroke', async () => {
@@ -149,7 +153,10 @@ describe('drawing round audio and navigation', () => {
   it('does not give a one-left voice hint when independent or start praise too late to finish', async () => {
     const played: string[] = [];
     vi.spyOn(dotRecordedSpeechPlayer, 'play').mockImplementation(async clip => {
-      if (clip.shouldStart?.(clip.text === DOT_ENCOURAGEMENT.praise.he ? 5 : 1) !== false) { played.push(clip.text); clip.onStart(); }
+      if (clip.shouldStart?.(1) !== false) { played.push(clip.text); clip.onStart(); }
+    });
+    vi.mocked(shortFeedbackPlayer.play).mockImplementation(async clip => {
+      if (clip.shouldStart?.(5) !== false) played.push(clip.text);
     });
     await render();
     await act(() => host.querySelector<HTMLButtonElement>('[aria-pressed]')!.click());

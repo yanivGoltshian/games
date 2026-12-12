@@ -202,12 +202,9 @@ export function CountingGame({
 
     if (value === round.targetCount) {
       soundService.playTap(settings);
-      const quantityHe = getCountingQuantityPhrase('he', countingConceptId, round.targetCount);
-      const quantityEn = getCountingQuantityPhrase('en', countingConceptId, round.targetCount);
       const summary = onCompleteRound({ attempts: nextAttempts, requiredActions: 1, concepts: [`count-${round.targetCount}`] });
       setCelebration({
         seed: `counting-${round.targetCount}-${nextAttempts}`,
-        targetSegments: buildPhraseSegments(quantityHe, quantityEn, settings.languageMode, settings.englishVoiceLocale),
         coordinatedSpeech: {
           intentId: `counting:success:${sessionId}:${roundKey}:${nextAttempts}`,
           scope: {

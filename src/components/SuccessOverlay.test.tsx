@@ -4,7 +4,6 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { LEVEL_UP_SPEECH, MORE_NUMBERS_SPEECH } from '../content/levelUpSpeech';
 import type { SpeechResult } from '../services/speech';
 import { SuccessOverlay } from './SuccessOverlay';
 import { scheduleSuccessAdvance } from './successTiming';
@@ -14,7 +13,7 @@ const doubles = vi.hoisted(() => ({
   playCelebrate: vi.fn(),
   playMemoryComplete: vi.fn(),
   playMilestone: vi.fn(),
-  speakSuccessSequence: vi.fn(),
+  speakAcknowledgement: vi.fn(),
   vibrate: vi.fn(),
 }));
 
@@ -33,7 +32,7 @@ vi.mock('../services/speech', () => ({
   ) => [{ text: line.he, locale: 'he-IL' }],
   speechService: {
     cancelScope: doubles.cancelScope,
-    speakSuccessSequence: doubles.speakSuccessSequence,
+    speakAcknowledgement: doubles.speakAcknowledgement,
   },
 }));
 
@@ -53,28 +52,18 @@ describe('automatic success transition', () => {
         settings={settings}
         scope="game:number-pairs"
         seed="level-up"
-        targetSegments={[{ text: 'שלוש', locale: 'he-IL' }]}
         tier="milestone"
         recommendation={{ currentLevel: 1, nextLevel: 2 }}
-        followUpSegments={[{ text: MORE_NUMBERS_SPEECH.he, locale: 'he-IL' }]}
         onAdvance={() => undefined}
       />,
     );
 
-    expect(markup).toContain('עברת שלב!');
+    expect(markup).toContain('עוֹבְרִים שָׁלָב!');
     expect(markup).toContain('class="success-overlay__continue"');
     expect(markup).toContain('aria-label="המשך"');
     expect(markup).toContain('role="status"');
     expect(markup.match(/<button/g)).toHaveLength(1);
     expect(markup).not.toContain('מוכנים לשלב הבא');
-  });
-
-  it('keeps the spoken level-up sequence in the required order', () => {
-    expect(LEVEL_UP_SPEECH.map((line) => line.he)).toEqual([
-      'עברת שלב!',
-      'כל הכבוד, שון!',
-      'זכית בגביע!',
-    ]);
   });
 
   it('cleans up the liveness timer before it can advance', () => {
@@ -111,8 +100,8 @@ describe('automatic success transition', () => {
     reactActEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
     let finishNarration!: () => void;
     doubles.playMemoryComplete.mockReset();
-    doubles.speakSuccessSequence.mockReset();
-    doubles.speakSuccessSequence.mockReturnValue(new Promise<void>((resolve) => {
+    doubles.speakAcknowledgement.mockReset();
+    doubles.speakAcknowledgement.mockReturnValue(new Promise<void>((resolve) => {
       finishNarration = resolve;
     }));
     const container = document.createElement('div');
@@ -125,7 +114,6 @@ describe('automatic success transition', () => {
           settings={settings}
           scope="game:memory"
           seed="memory-finale"
-          targetSegments={[]}
           tier="standard"
           recommendation={null}
           celebrationVariant="memory-fireworks"
@@ -136,7 +124,9 @@ describe('automatic success transition', () => {
       );
     });
 
-    expect(doubles.speakSuccessSequence).toHaveBeenCalledTimes(1);
+    expect(doubles.speakAcknowledgement).toHaveBeenCalledTimes(1);
+    expect(doubles.speakAcknowledgement).toHaveBeenCalledWith(
+      { locale: 'he-IL', text: 'כָּל הַכָּבוֹד!', feedbackKey: 'win' }, settings, expect.anything());
     expect(doubles.playMemoryComplete).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -158,8 +148,8 @@ describe('automatic success transition', () => {
     reactActEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
     let finishNarration!: () => void;
     const onAdvance = vi.fn();
-    doubles.speakSuccessSequence.mockReset();
-    doubles.speakSuccessSequence.mockReturnValue(new Promise<void>((resolve) => {
+    doubles.speakAcknowledgement.mockReset();
+    doubles.speakAcknowledgement.mockReturnValue(new Promise<void>((resolve) => {
       finishNarration = resolve;
     }));
     const container = document.createElement('div');
@@ -172,7 +162,6 @@ describe('automatic success transition', () => {
           settings={settings}
           scope="game:memory"
           seed="memory-delayed-fanfare"
-          targetSegments={[]}
           tier="standard"
           recommendation={null}
           celebrationVariant="memory-fireworks"
@@ -215,8 +204,8 @@ describe('automatic success transition', () => {
     const onAdvance = vi.fn();
     doubles.cancelScope.mockReset();
     doubles.playMemoryComplete.mockReset();
-    doubles.speakSuccessSequence.mockReset();
-    doubles.speakSuccessSequence.mockReturnValue(new Promise<void>(() => undefined));
+    doubles.speakAcknowledgement.mockReset();
+    doubles.speakAcknowledgement.mockReturnValue(new Promise<void>(() => undefined));
     const container = document.createElement('div');
     document.body.append(container);
     const root = createRoot(container);
@@ -227,7 +216,6 @@ describe('automatic success transition', () => {
           settings={settings}
           scope="game:memory"
           seed="memory-liveness-fanfare"
-          targetSegments={[]}
           tier="standard"
           recommendation={null}
           celebrationVariant="memory-fireworks"
@@ -274,9 +262,9 @@ describe('automatic success transition', () => {
     const onAdvance = vi.fn();
     doubles.cancelScope.mockReset();
     doubles.playMemoryComplete.mockReset();
-    doubles.speakSuccessSequence.mockReset();
+    doubles.speakAcknowledgement.mockReset();
     doubles.cancelScope.mockImplementation(() => finishFinalCardSpeech());
-    doubles.speakSuccessSequence.mockResolvedValue(undefined);
+    doubles.speakAcknowledgement.mockResolvedValue(undefined);
     const container = document.createElement('div');
     document.body.append(container);
     const root = createRoot(container);
@@ -287,7 +275,6 @@ describe('automatic success transition', () => {
           settings={settings}
           scope="game:memory"
           seed="memory-final-card-timeout"
-          targetSegments={[]}
           beforeSpeech={beforeSpeech}
           tier="standard"
           recommendation={null}
@@ -304,7 +291,7 @@ describe('automatic success transition', () => {
       await Promise.resolve();
     });
     expect(doubles.cancelScope).toHaveBeenCalledWith('game:memory', 'navigation');
-    expect(doubles.speakSuccessSequence).not.toHaveBeenCalled();
+    expect(doubles.speakAcknowledgement).not.toHaveBeenCalled();
     expect(doubles.playMemoryComplete).toHaveBeenCalledTimes(1);
     expect(onAdvance).not.toHaveBeenCalled();
 

@@ -184,10 +184,8 @@ export function SortingGame({
           requiredActions: round.items.length,
           concepts: round.items.map((item) => item.id),
         });
-        const lastItemLabel = definition ? buildPhraseSegments(definition.he, definition.en, settings.languageMode, settings.englishVoiceLocale) : [];
         setCelebration({
           seed: `sorting-${round.rule}-${nextAttempts}`,
-          targetSegments: lastItemLabel,
           tier: summary.milestone ? 'milestone' : 'standard',
           recommendation: summary.recommendation,
         });

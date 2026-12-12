@@ -12,7 +12,7 @@ const doubles = vi.hoisted(() => ({
   cancelScope: vi.fn(),
   speakRetrySequence: vi.fn(),
   speakSegments: vi.fn(),
-  speakSuccessSequence: vi.fn(),
+  speakAcknowledgement: vi.fn(),
   startNextRound: vi.fn(),
   useActualRound: false,
 }));
@@ -73,7 +73,7 @@ vi.mock('../services/speech', async (importOriginal) => ({
     cancelScope: doubles.cancelScope,
     speakRetrySequence: doubles.speakRetrySequence,
     speakSegments: doubles.speakSegments,
-    speakSuccessSequence: doubles.speakSuccessSequence,
+    speakAcknowledgement: doubles.speakAcknowledgement,
   },
 }));
 
@@ -118,11 +118,11 @@ describe('NumberPairsGame speech progression', () => {
     doubles.cancelScope.mockReset();
     doubles.speakRetrySequence.mockReset();
     doubles.speakSegments.mockReset();
-    doubles.speakSuccessSequence.mockReset();
+    doubles.speakAcknowledgement.mockReset();
     doubles.startNextRound.mockReset();
     doubles.useActualRound = false;
     doubles.speakSegments.mockImplementation(() => new Promise(() => undefined));
-    doubles.speakSuccessSequence.mockResolvedValue({
+    doubles.speakAcknowledgement.mockResolvedValue({
       requestId: 100,
       status: 'completed',
     });
@@ -137,10 +137,11 @@ describe('NumberPairsGame speech progression', () => {
     vi.useRealTimers();
   });
 
-  it('names Hebrew letters in both voices, models a mismatch and celebrates the final letter before praise', async () => {
+  it.each(['he', 'en', 'bilingual'] as const)('models each bare Hebrew name once, including retry and success, in %s mode', async (languageMode) => {
     doubles.useActualRound = true;
+    doubles.speakSegments.mockResolvedValue({ requestId: 99, status: 'completed' });
     const progress = createInitialProgress(false, 0);
-    const settings = { ...progress.settings, languageMode: 'bilingual' as const, englishVoiceLocale: 'en-GB' as const };
+    const settings = { ...progress.settings, languageMode, englishVoiceLocale: 'en-GB' as const };
     const complete = vi.fn((round: Parameters<typeof applyRoundResult>[2]) =>
       applyRoundResult(progress, 'letterPairs', round).summary);
     await act(async () => root.render(<LetterPairsGame
@@ -149,34 +150,35 @@ describe('NumberPairsGame speech progression', () => {
       onBack={() => undefined} onCompleteRound={complete}
     />));
     const tile = (row: 'top' | 'bottom', name: string) =>
-      container.querySelector<HTMLButtonElement>(`.number-pairs-row--${row} [aria-label="האות ${name}"]`)!;
+      container.querySelector<HTMLButtonElement>(`.number-pairs-row--${row} [aria-label="${name}"]`)!;
     const click = async (row: 'top' | 'bottom', name: string) => { await act(async () => tile(row, name).click()); };
     expect(doubles.speakSegments).toHaveBeenCalledWith(
-      expect.arrayContaining([expect.objectContaining({ text: 'לחץ על הזוגות' })]), settings,
+      expect.arrayContaining([expect.objectContaining({ text: languageMode === 'en' ? 'Press the pairs' : 'לחץ על הזוגות' })]), settings,
       expect.objectContaining({ scope: 'game:letter-pairs', priority: 'prompt' }),
     );
-    const bet = { locale: 'he-IL', text: 'הָאוֹת בֵּית', recordedText: 'האות בית' };
-    await click('bottom', 'בית');
-    expect(doubles.speakSegments).toHaveBeenLastCalledWith([
-      expect.objectContaining(bet), { text: 'Bet', locale: 'en-GB' },
-    ], settings, expect.objectContaining({ key: 'letter-label' }));
-    await click('top', 'אלף');
+    const bet = { locale: 'he-IL', text: 'בֵּית', letterGlyph: 'ב' };
+    const alef = { locale: 'he-IL', text: 'אָלֶף', letterGlyph: 'א' };
+    expect(tile('bottom', 'בֵּית')?.textContent).toBe('ב');
+    await click('bottom', 'בֵּית');
+    expect(container.querySelector('.letter-pairs-name')?.textContent).toBe('בֵּית');
+    expect(doubles.speakSegments).toHaveBeenLastCalledWith([bet], settings, expect.objectContaining({ key: 'letter-label' }));
+    await click('top', 'אָלֶף');
     expect(doubles.speakRetrySequence).toHaveBeenCalledWith([
-      expect.objectContaining({ recordedText: 'האות אלף' }), expect.objectContaining({ text: 'Alef' }),
-      expect.objectContaining(bet), expect.objectContaining({ text: 'Bet' }),
+      expect.objectContaining(alef), expect.objectContaining(bet),
     ], expect.any(Array), settings, expect.objectContaining({ scope: 'game:letter-pairs' }));
-    expect(tile('bottom', 'בית').getAttribute('aria-pressed')).toBe('true');
-    await click('top', 'בית');
-    expect(tile('bottom', 'בית').disabled).toBe(true);
+    expect(tile('bottom', 'בֵּית').getAttribute('aria-pressed')).toBe('true');
+    await click('top', 'בֵּית');
+    expect(doubles.speakSegments).toHaveBeenLastCalledWith([bet], settings, expect.objectContaining({ key: 'letter-label' }));
+    expect(tile('bottom', 'בֵּית').disabled).toBe(true);
     expect(complete).not.toHaveBeenCalled();
-    await click('top', 'אלף');
-    await click('bottom', 'אלף');
+    await click('top', 'אָלֶף');
+    await click('bottom', 'אָלֶף');
     expect(complete).toHaveBeenCalledExactlyOnceWith({
       attempts: 3, requiredActions: 2, concepts: ['letter-א', 'letter-ב'],
     });
-    expect(doubles.speakSuccessSequence).toHaveBeenCalledWith(
-      [expect.objectContaining({ recordedText: 'האות אלף' }), expect.objectContaining({ text: 'Alef' })],
-      expect.arrayContaining([expect.objectContaining({ text: 'עכשיו יותר אותיות' })]),
+    expect(doubles.speakSegments).toHaveBeenLastCalledWith([alef], settings, expect.objectContaining({ key: 'letter-label', interrupt: true }));
+    expect(doubles.speakAcknowledgement).toHaveBeenCalledWith(
+      { text: languageMode === 'en' ? 'Next level!' : 'עוֹבְרִים שָׁלָב!', feedbackKey: 'level', locale: languageMode === 'en' ? 'en-GB' : 'he-IL' },
       settings, expect.objectContaining({ scope: 'game:letter-pairs' }),
     );
   });
@@ -224,13 +226,12 @@ describe('NumberPairsGame speech progression', () => {
     expect(doubles.speakSegments).toHaveBeenLastCalledWith(
       expect.any(Array),
       settings,
-      expect.objectContaining({ key: 'number-label', staleAfterSuccess: true }),
+      expect.objectContaining({ key: 'number-label', priority: 'label' }),
     );
 
     await act(async () => bottomTile!.click());
-    expect(doubles.speakSuccessSequence).toHaveBeenCalledWith(
-      [{ text: 'אחת', locale: 'he-IL' }],
-      expect.any(Array),
+    expect(doubles.speakAcknowledgement).toHaveBeenCalledWith(
+      { text: 'כָּל הַכָּבוֹד!', locale: 'he-IL', feedbackKey: 'win' },
       settings,
       expect.objectContaining({ scope: 'game:number-pairs' }),
     );

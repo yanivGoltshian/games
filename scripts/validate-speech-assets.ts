@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { collectRecordedSpeechCatalog } from '../src/content/recordedSpeechCatalog.js';
+import { HEBREW_LETTERS } from '../src/content/letterPairs.js';
+import { SHORT_FEEDBACK } from '../src/content/shortFeedback.js';
 import type { SpeechLocale } from '../src/domain/types.js';
 import { RECORDED_NARRATION_VOICE_NAMES } from '../src/domain/narrationVoice.js';
 
@@ -433,3 +435,26 @@ for (const [src, entries] of expectedSpriteEntries.map(([spriteSrc]) => (
 }
 
 console.log(`Validated ${actualKeys.length} manifest clips and ${sprites.size} 24 kHz mono sprites.`);
+
+for (const [pack, keys] of [
+  ['letter-pairs-names-he-v2', HEBREW_LETTERS.map(l => `he-IL\0${l.glyph}`)],
+  ['short-feedback-v1', locales.flatMap(locale => Object.keys(SHORT_FEEDBACK).map(key => `${locale}\0${key}`))],
+] as const) {
+  const { entries, version } = JSON.parse(readFileSync(resolve(speechDirectory, `${pack}.json`), 'utf8')) as RecordedSpeechManifest;
+  if (version !== 2 || Object.keys(entries).length !== keys.length || !keys.every(key => Object.hasOwn(entries, key))) {
+    throw new Error(`Unexpected scoped speech keys: ${pack}`);
+  }
+  const file = `${pack}.mp3`;
+  const path = resolve(speechDirectory, file);
+  const { duration } = probeSprite(path);
+  const samples = decodeSprite(path);
+  let end = 0;
+  for (const [key, clip] of Object.entries(entries).sort(([, a], [, b]) => a.offset - b.offset)) {
+    if (clip.src !== `/speech/${file}` || clip.offset + .001 < end || clip.duration > 2) {
+      throw new Error(`Unexpected scoped speech clip: ${pack} ${key}`);
+    }
+    verifyClip(key, clip, samples, duration);
+    end = clip.offset + clip.duration;
+  }
+  console.log(`Validated ${keys.length} short clips in ${file}: ${sha256(readFileSync(path))}.`);
+}

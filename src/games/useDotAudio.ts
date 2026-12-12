@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { ConnectDotsAudio, type DotSoundObject } from '../services/connectDotsAudio';
 import { dotRecordedSpeechPlayer } from '../services/dotRecordedSpeech';
+import { shortFeedbackPlayer } from '../services/recordedSpeech';
+import type { SpeechLocale } from '../domain/types';
 
-type Line = { text: string; hint?: boolean; deadline?: number; praise?: boolean };
+type Line = { text: string; locale?: SpeechLocale; hint?: boolean; deadline?: number; praise?: boolean };
 type Word = Line & { after?: Line; chime?: boolean };
 
 export function useDotAudio(volume: number, guided: boolean, subject: DotSoundObject) {
@@ -19,6 +21,7 @@ export function useDotAudio(volume: number, guided: boolean, subject: DotSoundOb
   const cancel = useCallback(() => {
     generation.current++;
     dotRecordedSpeechPlayer.cancel();
+    shortFeedbackPlayer.cancel();
     pending.current = null;
     draining.current = null;
     playingUntil.current = 0;
@@ -60,7 +63,7 @@ export function useDotAudio(volume: number, guided: boolean, subject: DotSoundOb
           if (turn !== generation.current) return;
         }
         await audio.current.withNarration(() => Promise.race([
-          dotRecordedSpeechPlayer.play({ text: current.text, locale: 'he-IL', volume: currentVolume.current,
+          (current.praise ? shortFeedbackPlayer : dotRecordedSpeechPlayer).play({ text: current.text, locale: current.locale ?? 'he-IL', volume: currentVolume.current,
             shouldStart: duration => {
               const end = performance.now() + duration * 1000 + 80;
               if (turn !== generation.current || pending.current || (current.hint && !allowHints.current) || (current.praise && leaving.current)

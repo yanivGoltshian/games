@@ -19,6 +19,7 @@ page.on('pageerror', e => failures.push(e.message));
 page.on('console', m => { if (/Drawing (narration unavailable|subject could not be loaded)/.test(m.text())) failures.push(m.text()); });
 const receipt = { chrome: browser.version(), stages: [], captures: [], wins: [] };
 const manifest = JSON.parse(await readFile(new URL('../public/speech/dot-counting-v2.manifest.json', import.meta.url), 'utf8'));
+const feedbackPack = JSON.parse(await readFile(new URL('../public/speech/short-feedback-v1.json', import.meta.url), 'utf8'));
 const units = ['אחת', 'שתיים', 'שלוש', 'ארבע', 'חמש', 'שש', 'שבע', 'שמונה', 'תשע'];
 const words = [...units, 'עשר', 'אחת עשרה', 'שתים עשרה', ...units.slice(2).map(u => `${u} עשרה`), 'עשרים'];
 const clip = word => {
@@ -228,15 +229,16 @@ try {
     assert.equal(before.totalStars, s);
     if (slow || movie) await snapshot(`${id}-awake`);
     if (slow || fast) {
-      const praise = clip(s % 2 ? 'כל הכבוד!' : 'מצוין!');
+      const { offset, duration } = feedbackPack.entries['he-IL\0win'];
+      const praise = [offset, duration];
       await page.waitForFunction(c => window.dotEnded.some(([a,b]) => a === c[0] && b === c[1]), praise);
       const { ended, truncated, onsets, accepted, decoded } = await page.evaluate(() => ({
         ended: window.dotEnded, truncated: window.dotTruncated, onsets: window.dotOnsets, accepted: window.dotAccepted, decoded: window.dotDecodes,
       }));
       assert.deepEqual(truncated, []);
       if (slow) {
-        const heard = [...words.slice(0, count - 1), 'עוד נקודה אחת!', words[count - 1], 'כל הכבוד!'];
-        assert.deepEqual(ended, heard.map(clip));
+        const heard = [...words.slice(0, count - 1), 'עוד נקודה אחת!', words[count - 1]];
+        assert.deepEqual(ended, [...heard.map(clip), praise]);
         receipt.slowTouchToVoiceMs = onsets.slice(0, count - 1).map((o,i) => o.wall + o.onset * 1000 - accepted[`1:${i + 1}`]);
         assert(receipt.slowTouchToVoiceMs.every(ms => ms >= -20 && ms < 300), JSON.stringify(receipt.slowTouchToVoiceMs));
         assert(onsets.every(o => o.onset < .20));

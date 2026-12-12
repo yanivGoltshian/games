@@ -230,7 +230,6 @@ describe('MemoryGame celebrations', () => {
       celebrationVariant: 'memory-fireworks',
       soundVariant: 'memory',
       soundTiming: 'after-speech',
-      targetSegments: [],
     });
     expect(doubles.lastCelebration?.beforeSpeech).toBeInstanceOf(Promise);
     expect(doubles.playMemoryPair).toHaveBeenCalledTimes(1);

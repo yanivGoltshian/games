@@ -509,6 +509,9 @@ describe('CountingGame — count-out-loud voice affordance', () => {
     expect(micDouble.stop).toHaveBeenCalledTimes(1);
     expect(doubles.speakSegments).toHaveBeenCalledOnce();
     expect(doubles.speakSegments.mock.calls[0]?.[2]).toMatchObject({ priority: 'label' });
+    expect(doubles.speakSegments.mock.calls[0]?.[0]).toEqual([
+      { text: 'כָּל הַכָּבוֹד!', locale: 'he-IL', feedbackKey: 'win' },
+    ]);
     expect(micDouble.stop.mock.invocationCallOrder[0]).toBeLessThan(
       doubles.speakSegments.mock.invocationCallOrder[0]!,
     );

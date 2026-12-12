@@ -1,0 +1,115 @@
+{
+  "version": 2,
+  "entries": {
+    "he-IL\u0000א": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 0.0,
+      "duration": 0.77
+    },
+    "he-IL\u0000ב": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 0.92,
+      "duration": 0.71
+    },
+    "he-IL\u0000ג": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 1.78,
+      "duration": 0.84
+    },
+    "he-IL\u0000ד": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 2.77,
+      "duration": 0.8
+    },
+    "he-IL\u0000ה": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 3.72,
+      "duration": 0.565
+    },
+    "he-IL\u0000ו": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 4.435,
+      "duration": 0.8
+    },
+    "he-IL\u0000ז": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 5.385,
+      "duration": 0.825
+    },
+    "he-IL\u0000ח": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 6.36,
+      "duration": 0.79
+    },
+    "he-IL\u0000ט": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 7.3,
+      "duration": 0.64
+    },
+    "he-IL\u0000י": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 8.09,
+      "duration": 0.75
+    },
+    "he-IL\u0000כ": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 8.99,
+      "duration": 0.725
+    },
+    "he-IL\u0000ל": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 9.865,
+      "duration": 0.83
+    },
+    "he-IL\u0000מ": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 10.845,
+      "duration": 0.725
+    },
+    "he-IL\u0000נ": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 11.72,
+      "duration": 0.75
+    },
+    "he-IL\u0000ס": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 12.62,
+      "duration": 0.855
+    },
+    "he-IL\u0000ע": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 13.625,
+      "duration": 0.69
+    },
+    "he-IL\u0000פ": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 14.465,
+      "duration": 0.485
+    },
+    "he-IL\u0000צ": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 15.1,
+      "duration": 0.695
+    },
+    "he-IL\u0000ק": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 15.945,
+      "duration": 0.71
+    },
+    "he-IL\u0000ר": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 16.805,
+      "duration": 0.79
+    },
+    "he-IL\u0000ש": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 17.745,
+      "duration": 0.74
+    },
+    "he-IL\u0000ת": {
+      "src": "/speech/letter-pairs-names-he-v2.mp3",
+      "offset": 18.635,
+      "duration": 0.645
+    }
+  }
+}

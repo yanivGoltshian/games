@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import { CaregiverGate } from './components/CaregiverGate';
 import { CaregiverPanel } from './components/CaregiverPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -79,8 +79,12 @@ export default function App() {
       ? gameMeta.connectDots.title : childGreeting(progress.settings.childName, progress.settings.languageMode);
   }, [progress.settings.childName, progress.settings.languageMode, route]);
 
-  const unlockMedia = useCallback(() => {
-    if (route.kind !== 'game' || route.domain !== 'connectDots') speechService.unlock(progress.settings);
+  const unlockMedia = useCallback((event: SyntheticEvent) => {
+    if (route.kind !== 'game' || route.domain !== 'connectDots') {
+      const letters = route.kind === 'game' ? route.domain === 'letterPairs'
+        : event.target instanceof Element && !!event.target.closest('.portal-grid__item[data-domain="letterPairs"]');
+      speechService.unlock(progress.settings, letters);
+    }
     soundService.unlock();
     setMediaReady(true);
   }, [progress.settings, route]);

@@ -1,5 +1,7 @@
 import type { EnglishVoiceLocale, LearningConcept, SpeechLocale, ToddlerSettings } from '../domain/types';
 import { HEBREW_UNLOCK_PRIMER } from '../content/hebrewPronunciation';
+import type { LetterGlyph } from '../content/letterPairs';
+import type { FeedbackKey } from '../content/shortFeedback';
 import {
   childGreeting,
   isDefaultChildName,
@@ -8,6 +10,8 @@ import {
 import { NARRATION_VOICE_PROFILES } from '../domain/narrationVoice';
 import {
   recordedSpeechPlayer,
+  letterNamePlayer,
+  shortFeedbackPlayer,
   type RecordedSpeechBackend,
 } from './recordedSpeech';
 
@@ -15,6 +19,8 @@ export interface SpeechSegment {
   text: string;
   locale: SpeechLocale;
   recordedText?: string | null;
+  letterGlyph?: LetterGlyph;
+  feedbackKey?: FeedbackKey;
   pauseAfterMs?: number;
   cue?: string;
 }
@@ -42,10 +48,8 @@ export interface SpeechRequestOptions {
   priority?: SpeechPriority;
   /** Called once when the first segment produces a real playback start event. */
   onStart?: () => void;
-  /** Reserved for explicit user replay. Routine prompts must never interrupt. */
+  /** Explicit replay or terminal selection; routine prompts must not interrupt. */
   interrupt?: boolean;
-  /** Marks feedback that becomes contradictory as soon as the round succeeds. */
-  staleAfterSuccess?: boolean;
 }
 
 interface QueuedSpeechRequest {
@@ -60,7 +64,6 @@ interface QueuedSpeechRequest {
   cancelledAs: SpeechResultStatus | null;
   cancelCurrent: (() => void) | null;
   retryCurrent: (() => void) | null;
-  staleAfterSuccess: boolean;
   started: boolean;
   onStart: (() => void) | null;
 }
@@ -163,6 +166,7 @@ export class SpeechService {
   private nextRequestId = 1;
   private nextOrder = 1;
   private activeCue: string | null = null;
+  private recordedVisit = false;
 
   constructor(private readonly recordedSpeech: RecordedSpeechBackend = recordedSpeechPlayer) {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -195,13 +199,13 @@ export class SpeechService {
   };
 
   private isSupported(): boolean {
-    return this.recordedSpeech.isEnabled()
+    return this.recordedVisit || this.recordedSpeech.isEnabled()
       || (typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window);
   }
 
   getStatus(): SpeechStatus {
     const supported = this.isSupported();
-    const recorded = this.recordedSpeech.isEnabled();
+    const recorded = this.recordedVisit || this.recordedSpeech.isEnabled();
     const voices = supported && !recorded ? window.speechSynthesis.getVoices() : [];
     return {
       supported,
@@ -421,12 +425,16 @@ export class SpeechService {
    * call uses queued game speech when available, or a short localized greeting.
    * No promise, timer, effect, or microtask runs before that gesture-bound call.
    */
-  unlock(settings: ToddlerSettings): void {
+  unlock(settings: ToddlerSettings, recordedVisit = false): void {
+    if (this.recordedVisit !== recordedVisit) {
+      this.lock();
+      this.recordedVisit = recordedVisit;
+    }
     if (settings.quietMode) {
       return;
     }
 
-    if (this.recordedSpeech.isEnabled()) {
+    if (this.recordedVisit || this.recordedSpeech.isEnabled()) {
       if (this.activationState === 'priming') {
         return;
       }
@@ -616,7 +624,6 @@ export class SpeechService {
         cancelledAs: null,
         cancelCurrent: null,
         retryCurrent: null,
-        staleAfterSuccess: options.staleAfterSuccess ?? false,
         started: false,
         onStart: options.onStart ?? null,
       });
@@ -798,7 +805,8 @@ export class SpeechService {
     });
   }
 
-  private speakRecording(segment: SpeechSegment, request: QueuedSpeechRequest): Promise<SpeechResultStatus> {
+  private speakRecording(segment: SpeechSegment, request: QueuedSpeechRequest, player: RecordedSpeechBackend,
+    onStart?: () => void): Promise<SpeechResultStatus> {
     return new Promise((resolve) => {
       let settled = false;
       const finish = (status: SpeechResultStatus): void => {
@@ -815,11 +823,11 @@ export class SpeechService {
       };
 
       request.cancelCurrent = () => {
-        this.recordedSpeech.cancel();
+        player.cancel();
         finish(request.cancelledAs ?? 'cancelled');
       };
-      void this.recordedSpeech.play({
-        text: segment.recordedText ?? segment.text,
+      void player.play({
+        text: segment.letterGlyph ?? segment.feedbackKey ?? segment.recordedText ?? segment.text,
         locale: segment.locale,
         volume: request.settings.soundLevel,
         onStart: () => {
@@ -827,14 +835,26 @@ export class SpeechService {
             return;
           }
           this.markRequestStarted(request);
+          onStart?.();
           this.activeCue = segment.cue ?? null;
           this.notify();
         },
       }).then(
         () => finish(request.cancelledAs ?? 'completed'),
-        () => finish(request.cancelledAs ?? 'error'),
+        (error: unknown) => {
+          if (!request.cancelledAs) console.warn('Recorded speech could not play:', error);
+          finish(request.cancelledAs ?? 'error');
+        },
       );
     });
+  }
+
+  private playSegment(segment: SpeechSegment, request: QueuedSpeechRequest, onStart?: () => void): Promise<SpeechResultStatus> {
+    const player = segment.letterGlyph ? letterNamePlayer : segment.feedbackKey ? shortFeedbackPlayer
+      : this.recordedVisit || this.recordedSpeech.isEnabled() ? this.recordedSpeech : null;
+    if (!player) return this.speakUtterance(segment, request, onStart);
+    if (segment.recordedText === null) return Promise.resolve('completed');
+    return this.speakRecording(segment, request, player, onStart);
   }
 
   private async runRequest(
@@ -845,16 +865,7 @@ export class SpeechService {
       if (request.cancelledAs) {
         return request.cancelledAs;
       }
-      const recorded = this.recordedSpeech.isEnabled();
-      const utteranceStatus = recorded
-        ? segment.recordedText === null
-          ? 'completed'
-          : await this.speakRecording(segment, request)
-        : await (
-          index === 0 && firstUtterance
-            ? firstUtterance
-            : this.speakUtterance(segment, request)
-        );
+      const utteranceStatus = await (index === 0 && firstUtterance ? firstUtterance : this.playSegment(segment, request));
       if (utteranceStatus !== 'completed') {
         return utteranceStatus;
       }
@@ -880,7 +891,7 @@ export class SpeechService {
     this.processing = true;
     this.active = request;
 
-    const firstUtterance = this.speakUtterance(request.segments[0]!, request, () => {
+    const firstUtterance = this.playSegment(request.segments[0]!, request, () => {
       if (attempt !== this.activationAttempt || this.activationState !== 'priming') {
         return;
       }
@@ -976,15 +987,14 @@ export class SpeechService {
     return this.enqueue(segments, settings, options);
   }
 
-  speakSuccessSequence(
-    targetSegments: SpeechSegment[],
-    praiseSegments: SpeechSegment[],
+  speakAcknowledgement(
+    acknowledgement: SpeechSegment,
     settings: ToddlerSettings,
     options?: Omit<SpeechRequestOptions, 'priority'>,
   ): Promise<SpeechResult> {
     const scope = options?.scope ?? 'app';
     this.removeQueued((request) => request.scope === scope && request.priority !== 'success');
-    if (this.active?.scope === scope && this.active.staleAfterSuccess) {
+    if (this.active?.scope === scope && this.active.priority !== 'success') {
       if (this.active.priority === 'retry') {
         this.supersedeActiveRetryAtBoundary();
       } else {
@@ -992,12 +1002,7 @@ export class SpeechService {
       }
     }
 
-    const segments = [...targetSegments, ...praiseSegments];
-    const targetEndIndex = targetSegments.length - 1;
-    if (targetEndIndex >= 0 && praiseSegments.length > 0) {
-      segments[targetEndIndex] = { ...segments[targetEndIndex]!, pauseAfterMs: 280 };
-    }
-    return this.enqueue(segments, settings, { ...options, priority: 'success' });
+    return this.enqueue([acknowledgement], settings, { ...options, priority: 'success' });
   }
 
   speakRetrySequence(
@@ -1016,7 +1021,6 @@ export class SpeechService {
       ...options,
       key: options?.key ?? 'retry',
       priority: 'retry',
-      staleAfterSuccess: true,
     });
   }
 
@@ -1067,6 +1071,7 @@ export function buildPhraseSegments(
 
 export interface LocalizedSpeechLine {
   he: string;
+  letterGlyph?: LetterGlyph;
   spokenHe?: string;
   en: string;
   spokenEn?: string;
@@ -1125,7 +1130,11 @@ export function buildLocalizedSegments(
   mode: ToddlerSettings['languageMode'],
   englishVoiceLocale: EnglishVoiceLocale,
 ): SpeechSegment[] {
-  return lines.flatMap((line) => {
+  return lines.flatMap((line): SpeechSegment[] => {
+    if (line.letterGlyph) {
+      return [{ text: line.he, locale: 'he-IL', letterGlyph: line.letterGlyph,
+        ...(line.pauseAfterMs !== undefined && { pauseAfterMs: line.pauseAfterMs }) }];
+    }
     const segments = buildPhraseSegments(line.he, line.en, mode, englishVoiceLocale);
     return segments.map((segment, index) => ({
       ...segment,

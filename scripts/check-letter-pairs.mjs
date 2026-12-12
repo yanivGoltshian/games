@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { installMixTap, recordPageMix } from './dot-win-capture.mjs';
+import { installAudioTrace } from './game-audio-trace.mjs';
 
 const [origin, output] = process.argv.slice(2);
 const url = new URL(origin);
@@ -14,19 +16,14 @@ try {
   await mkdir(output, { recursive: true });
   // Branded Chrome with an emulated touch profile selects the app's recorded-speech path.
   const context = await browser.newContext({ ...devices['iPad (gen 7)'], reducedMotion: 'reduce' });
+  await context.addInitScript(installMixTap);
+  await context.addInitScript(installAudioTrace);
   await context.addInitScript((key) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({
       version: 6, totalStars: 10, dotStickers: ['fish', 'airplane-cloud'], settings: { languageMode: 'he', reducedMotion: true },
       domains: { numberPairs: { level: 2, stars: 4, completedRounds: 4, attempts: 4, successes: 4 },
         sillyAlien: { level: 3, stars: 4, completedRounds: 4, attempts: 4, successes: 4 } },
     }));
-    window.startedClips = [];
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (...args) {
-      const result = start.apply(this, args);
-      if (args.length === 3) window.startedClips.push(args.slice(1));
-      return result;
-    };
   }, key);
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
@@ -45,17 +42,27 @@ try {
   assert.deepEqual(initial.dotStickers, ['fish', 'airplane-cloud']);
   assert(!('sillyAlien' in initial.domains));
   assert.equal(initial.domains.letterPairs.stars, 0);
-  const expectedClip = await page.evaluate(async () => {
-    const manifest = await (await fetch('/speech/manifest.json?rev=letter-pairs-v1')).json();
-    return manifest.entries['he-IL\u0000האות בית'];
-  });
-  assert.equal(expectedClip.src, '/speech/letter-pairs-he-IL-v1.mp3');
+  const names = await page.evaluate(async () => (await (await fetch('/speech/letter-pairs-names-he-v2.json')).json()).entries);
+  assert.equal(Object.keys(names).length, 22);
+  const heard = new Set();
+  const nameSrc = '/speech/letter-pairs-names-he-v2.mp3';
+  const hear = async (side, glyph) => {
+    const before = await page.evaluate(() => window.gameClips.length);
+    await withGlyph(side, glyph).tap();
+    const clip = names[`he-IL\0${glyph}`];
+    assert.equal(clip.src, nameSrc);
+    await page.waitForFunction(({ before, clip }) => window.gameClips.slice(before).some(c =>
+      c.src === clip.src && c.offset === clip.offset && c.duration === clip.duration && c.ended && c.elapsed >= c.duration - .04),
+    { before, clip });
+    assert.equal(await page.locator('.letter-pairs-name').textContent(), await withGlyph(side, glyph).getAttribute('aria-label'));
+    heard.add(glyph);
+  };
   await portal.tap();
   const row = (side) => page.locator(`.number-pairs-row--${side} button`);
   const withGlyph = (side, glyph) => row(side).filter({ hasText: new RegExp(`^${glyph}$`) });
   await row('top').first().waitFor();
   const sizes = [];
-  let printFont;
+  let printFont, sample;
   for (let size = 2; size <= 10; size++) {
     const top = await row('top').allTextContents();
     assert.equal(top.length, size);
@@ -74,15 +81,23 @@ try {
       assert(printFont && /Arial|Noto Sans Hebrew/i.test(printFont), `Expected a Hebrew print glyph, rendered ${printFont}`);
       await session.detach();
       await page.screenshot({ path: join(output, 'letter-board.png') });
-      await withGlyph('bottom', 'ב').tap();
-      await page.waitForFunction(({ offset, duration }) => window.startedClips.some(([from, length]) =>
-        from === offset && length === duration), expectedClip);
+      await page.waitForFunction(() => window.gameClips.some(c => c.ended));
+      const finish = await recordPageMix(page, output, 'hebrew-letter-names.mp4');
+      await hear('bottom', 'א');
+      await hear('bottom', 'ב');
+      const captured = await finish();
+      const cues = await page.evaluate(src => window.gameClips.filter(c => c.src === src), nameSrc);
+      assert.equal(cues.length, 2);
+      sample = { frames: captured.frames, duration: captured.duration, rms: cues.map(captured.energyIn) };
+      assert(sample.rms.every(rms => rms > .009));
+      await page.screenshot({ path: join(output, 'pointed-bet.png') });
       await withGlyph('top', 'א').tap();
       assert.equal(await withGlyph('bottom', 'ב').getAttribute('aria-pressed'), 'true');
       assert.match(await withGlyph('top', 'א').getAttribute('class'), /is-wrong/);
       await withGlyph('top', 'ב').tap();
       assert.equal(await withGlyph('bottom', 'ב').isDisabled(), true);
     }
+    for (const glyph of top) if (!heard.has(glyph)) await hear('top', glyph);
     for (const [index, glyph] of top.entries()) {
       if (await withGlyph('top', glyph).isDisabled()) continue;
       const bottomFirst = index % 2 !== 0;
@@ -103,6 +118,16 @@ try {
     await page.locator('.number-pair-tile:disabled').first().waitFor({ state: 'hidden' });
   }
   assert.equal(await row('top').count(), 10);
+  // Shuffle the current full-size board for any names not encountered yet.
+  for (let attempt = 0; heard.size < 22 && attempt < 30; attempt++) {
+    for (const glyph of await row('top').allTextContents()) if (!heard.has(glyph)) await hear('top', glyph);
+    if (heard.size < 22) {
+      const first = await row('top').allTextContents();
+      await page.locator('.rail-button--restart').tap();
+      await page.waitForFunction(old => [...document.querySelectorAll('.number-pairs-row--top button')].map(b => b.textContent).join('') !== old, first.join(''));
+    }
+  }
+  assert.equal(heard.size, 22);
   const final = await readSave();
   assert.deepEqual(final.dotStickers, initial.dotStickers);
   await page.reload();
@@ -124,7 +149,7 @@ try {
   assert.deepEqual(errors, []);
   const receipt = { chrome: browser.version(), profile: 'emulated iPad touch, offline', sizes,
     printFont, preservedStickers: final.dotStickers, letterStars: final.domains.letterPairs.stars, totalStars: final.totalStars, preservedNumberStars: final.domains.numberPairs.stars,
-    recordedBet: expectedClip, numberStarsAfterSeparateWin: afterNumbers.domains.numberPairs.stars, pageErrors: errors };
+    playedGlyphs: [...heard], sample, numberStarsAfterSeparateWin: afterNumbers.domains.numberPairs.stars, pageErrors: errors };
   await writeFile(join(output, 'letter-journey.json'), JSON.stringify(receipt, null, 2));
   console.log(JSON.stringify(receipt));
 } finally {
